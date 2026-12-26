@@ -1,0 +1,10 @@
+{
+  "models": {
+    "dante": "/assets/models/dante.vrm",
+    "enemy_choir_stigmatist": "/assets/models/enemy_choir_stigmatist.vrm",
+    "enemy_rail_hound": "/assets/models/enemy_rail_hound.glb",
+    "kaelen": "/assets/models/kaelen.vrm",
+    "lyra": "/assets/models/lyra.vrm",
+    "sera": "/assets/models/sera.vrm"
+  }
+}

@@ -1,0 +1,11 @@
+{
+  "version": 1,
+  "environments": {
+    "env_c0_pylon3": "/assets/environments/env_c0_pylon3.glb",
+    "env_c0b_safehouse": "/assets/environments/env_c0b_safehouse.glb",
+    "env_c1_axiom_yard": "/assets/environments/env_c1_axiom_yard.glb",
+    "env_kit_axiom": "/assets/environments/env_kit_axiom.glb",
+    "env_kit_rift": "/assets/environments/env_kit_rift.glb",
+    "env_kit_rite": "/assets/environments/env_kit_rite.glb"
+  }
+}

@@ -1,0 +1,847 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Aizn Zero: Crossphase - /dev/model-lab (Tahap 3 Inspector)</title>
+  <style>
+    :root {
+      --ax-porcelain: #E9E7DF;
+      --ax-porcelain-warm: #F2EFE7;
+      --ax-graphite: #262A2E;
+      --ax-slate-mid: #475059;
+      --ax-hairline: #8E979E;
+      --ax-cobalt: #2E4A7D;
+      --ax-teal: #1E665D;
+      --rt-ink: #1B1830;
+      --rt-bronze: #B08A4A;
+      --xp-seam: #CFC6F0;
+      --xp-white: #F4F0E8;
+      --danger: #9C2626;
+      --ok: #1E5E42;
+    }
+
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+
+    body {
+      font-family: "Barlow Semi Condensed", "Segoe UI", Arial, sans-serif;
+      font-size: 15px;
+      color: var(--ax-graphite);
+      background: var(--ax-porcelain);
+      height: 100vh;
+      overflow: hidden;
+      display: grid;
+      grid-template-columns: minmax(250px, 290px) minmax(480px, 1fr) minmax(260px, 310px);
+      grid-template-rows: 52px 1fr;
+    }
+
+    header {
+      grid-column: 1 / -1;
+      background: var(--ax-graphite);
+      color: var(--ax-porcelain);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 0 18px;
+      border-bottom: 3px solid var(--xp-seam);
+    }
+
+    header h1 {
+      font-family: "Marcellus", Georgia, serif;
+      font-size: 20px;
+      font-weight: 400;
+    }
+
+    .header-meta {
+      display: flex;
+      gap: 14px;
+      align-items: center;
+      font-size: 14px;
+    }
+
+    aside {
+      background: var(--ax-porcelain-warm);
+      border-right: 1px solid var(--ax-hairline);
+      padding: 14px;
+      overflow-y: auto;
+      display: flex;
+      flex-direction: column;
+      gap: 14px;
+    }
+
+    aside.right {
+      border-right: none;
+      border-left: 1px solid var(--ax-hairline);
+    }
+
+    section {
+      border-top: 2px solid var(--ax-graphite);
+      padding-top: 10px;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+
+    h2 {
+      font-family: "Marcellus", Georgia, serif;
+      font-size: 17px;
+      color: var(--ax-graphite);
+    }
+
+    label {
+      font-size: 14px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 8px;
+    }
+
+    select, button, input[type="file"] {
+      font-family: inherit;
+      font-size: 14px;
+    }
+
+    select, button {
+      min-height: 40px;
+      padding: 6px 10px;
+      border: 1px solid var(--ax-graphite);
+      background: var(--ax-porcelain);
+      color: var(--ax-graphite);
+      cursor: pointer;
+    }
+
+    button.primary {
+      background: var(--ax-cobalt);
+      color: var(--xp-white);
+      border-color: var(--ax-cobalt);
+      font-weight: 600;
+    }
+
+    button.active {
+      background: var(--ax-graphite);
+      color: var(--ax-porcelain);
+    }
+
+    .btn-grid {
+      display: grid;
+      grid-template-columns: repeat(2, 1fr);
+      gap: 6px;
+    }
+
+    .dropzone {
+      border: 2px dashed var(--ax-cobalt);
+      background: var(--ax-porcelain);
+      padding: 14px;
+      text-align: center;
+      font-size: 14px;
+      color: var(--ax-slate-mid);
+    }
+
+    .dropzone.dragover {
+      background: #DFDCD2;
+      border-color: var(--ax-teal);
+    }
+
+    .viewport-wrap {
+      position: relative;
+      background: #BFC9CF;
+      overflow: hidden;
+    }
+
+    #viewport {
+      width: 100%;
+      height: 100%;
+      display: block;
+    }
+
+    #viewport.grayscale {
+      filter: grayscale(100%) contrast(1.05);
+    }
+
+    .viewport-overlay {
+      position: absolute;
+      top: 12px;
+      left: 12px;
+      background: rgba(233, 231, 223, 0.92);
+      border: 1px solid var(--ax-graphite);
+      padding: 8px 12px;
+      font-size: 14px;
+      pointer-events: none;
+    }
+
+    .silhouette-box {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      background: var(--ax-porcelain);
+      border: 1px solid var(--ax-hairline);
+      padding: 10px;
+    }
+
+    #silhouetteCanvas {
+      width: 96px;
+      height: 96px;
+      image-rendering: pixelated;
+      border: 1px solid var(--ax-graphite);
+      background: #E9E7DF;
+      flex-shrink: 0;
+    }
+
+    .metric-list {
+      font-family: "IBM Plex Mono", Consolas, monospace;
+      font-size: 14px;
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+    }
+
+    .status-pass { color: var(--ok); font-weight: 700; }
+    .status-fail { color: var(--danger); font-weight: 700; }
+
+    .expr-list {
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+      max-height: 220px;
+      overflow-y: auto;
+      padding-right: 4px;
+    }
+
+    .rubric-row {
+      display: grid;
+      grid-template-columns: 1fr 64px;
+      align-items: center;
+      gap: 8px;
+      font-size: 14px;
+    }
+
+    .rubric-row input[type="number"] {
+      width: 64px;
+      min-height: 36px;
+      padding: 4px 6px;
+      font-size: 14px;
+      border: 1px solid var(--ax-graphite);
+    }
+
+    .rubric-total {
+      padding: 10px;
+      background: var(--rt-ink);
+      color: var(--xp-white);
+      font-size: 16px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      border-left: 4px solid var(--rt-bronze);
+    }
+  </style>
+</head>
+<body>
+  <header>
+    <h1>Aizn Zero: Crossphase - Model Acceptance Lab (/dev/model-lab)</h1>
+    <div class="header-meta">
+      <span id="modelLabel">No model loaded</span>
+      <span>Hero Tier: &lt;= 25,000 tris/hero</span>
+    </div>
+  </header>
+
+  <!-- Left Panel: Loader, Camera, Lighting, Silhouette & Grayscale -->
+  <aside>
+    <section>
+      <h2>1. Load Model (.vrm / .glb)</h2>
+      <div id="dropzone" class="dropzone">
+        Drop <strong>.vrm</strong> or <strong>.glb</strong> file here
+      </div>
+      <input id="fileInput" type="file" accept=".vrm,.glb" />
+      <label for="manifestSelect">From manifest.json:</label>
+      <select id="manifestSelect">
+        <option value="">-- Scanning manifest.json --</option>
+      </select>
+    </section>
+
+    <section>
+      <h2>2. Camera &amp; View Tests</h2>
+      <div class="btn-grid">
+        <button type="button" data-cam="front">Front</button>
+        <button type="button" data-cam="threeQuarter">3/4 Hero</button>
+        <button type="button" data-cam="side">Side</button>
+        <button type="button" data-cam="back">Back</button>
+        <button type="button" data-cam="face">Face Close-up</button>
+        <button type="button" id="btnTurntable">Turntable: OFF</button>
+      </div>
+      <div class="btn-grid">
+        <button type="button" id="btnGrayscale">Grayscale: OFF</button>
+        <button type="button" id="btnWireframe">Wireframe: OFF</button>
+        <button type="button" id="btnPose" class="active">Pose: Combat Stance</button>
+      </div>
+    </section>
+
+    <section>
+      <h2>3. Single DirectionalLight</h2>
+      <label for="lightPreset">Stage Light:</label>
+      <select id="lightPreset">
+        <option value="c1">C1 Axiom Yard (Overcast + Sun)</option>
+        <option value="c0">C0 Pylon 3 (Warm-Blue Dusk)</option>
+        <option value="c0b">C0b Seam Safehouse (Tungsten)</option>
+        <option value="studio">Studio Neutral</option>
+      </select>
+      <label>Azimuth <span id="azVal">35 deg</span>
+        <input id="lightAz" type="range" min="0" max="360" value="35" />
+      </label>
+      <label>Elevation <span id="elVal">28 deg</span>
+        <input id="lightEl" type="range" min="5" max="80" value="28" />
+      </label>
+    </section>
+
+    <section>
+      <h2>4. 64px Silhouette Test (REQ-CHR-001)</h2>
+      <div class="silhouette-box">
+        <canvas id="silhouetteCanvas" width="64" height="64"></canvas>
+        <div style="font-size: 14px; line-height: 1.35;">
+          Solid black 64x64px check. Verify instant distinction without color.
+          <button type="button" id="btnSnapSil" style="margin-top: 8px; width: 100%;">Refresh 64px</button>
+        </div>
+      </div>
+    </section>
+  </aside>
+
+  <!-- Center: Live 3D WebGL Canvas -->
+  <main class="viewport-wrap">
+    <canvas id="viewport"></canvas>
+    <div id="statusOverlay" class="viewport-overlay">
+      Ready. Drag a Route C <strong>.vrm</strong> / <strong>.glb</strong> model into the left panel to inspect.
+    </div>
+  </main>
+
+  <!-- Right Panel: Telemetry, 14 VRM Expressions, 100-Point Rubric -->
+  <aside class="right">
+    <section>
+      <h2>5. Technical Telemetry (REQ-MDL)</h2>
+      <div id="metrics" class="metric-list">
+        <div>Tris: -</div>
+        <div>Height: -</div>
+        <div>Materials: -</div>
+        <div>Draw Calls: -</div>
+        <div>_SMOOTH_NORMAL: -</div>
+        <div>COLOR_0 Mask: -</div>
+        <div>VRM Rig: -</div>
+        <div>SpringBones: -</div>
+      </div>
+    </section>
+
+    <section>
+      <h2>6. 14 VRM Expressions &amp; Lip-Sync</h2>
+      <div class="btn-grid">
+        <button type="button" id="btnAutoBlink">Auto Blink: ON</button>
+        <button type="button" id="btnLipTest">Vowel Loop: OFF</button>
+      </div>
+      <div id="exprList" class="expr-list">
+        <div style="font-size: 14px; color: var(--ax-slate-mid);">Load a .vrm model to test blendshapes.</div>
+      </div>
+    </section>
+
+    <section>
+      <h2>7. Visual Rubric (&gt;= 80 / 100)</h2>
+      <div class="rubric-row"><span>1. 64px Silhouette &amp; Height (/20)</span><input type="number" class="rubric-in" min="0" max="20" value="0" /></div>
+      <div class="rubric-row"><span>2. 3-Layer Outfit &amp; LCP-02 (/20)</span><input type="number" class="rubric-in" min="0" max="20" value="0" /></div>
+      <div class="rubric-row"><span>3. Face, Hair &amp; 14 Expr (/20)</span><input type="number" class="rubric-in" min="0" max="20" value="0" /></div>
+      <div class="rubric-row"><span>4. Value &amp; Palette (/15)</span><input type="number" class="rubric-in" min="0" max="15" value="0" /></div>
+      <div class="rubric-row"><span>5. Outline &amp; Material (/15)</span><input type="number" class="rubric-in" min="0" max="15" value="0" /></div>
+      <div class="rubric-row"><span>6. Rig, Weapon &amp; Spring (/10)</span><input type="number" class="rubric-in" min="0" max="10" value="0" /></div>
+      <div class="rubric-total">
+        <span>Total Score</span>
+        <strong id="rubricScore">0 / 100 (FAIL)</strong>
+      </div>
+      <button type="button" id="btnCopyRow" class="primary">Copy Markdown Report Row</button>
+    </section>
+  </aside>
+
+  <script type="module">
+    import * as THREE from 'three';
+    import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js';
+    import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
+    import { VRMLoaderPlugin, VRMUtils } from '@pixiv/three-vrm';
+
+    const canvas = document.getElementById('viewport');
+    const silCanvas = document.getElementById('silhouetteCanvas');
+    const silCtx = silCanvas.getContext('2d');
+    const statusOverlay = document.getElementById('statusOverlay');
+    const modelLabel = document.getElementById('modelLabel');
+    const metricsEl = document.getElementById('metrics');
+    const exprListEl = document.getElementById('exprList');
+    const manifestSelect = document.getElementById('manifestSelect');
+
+    const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, preserveDrawingBuffer: true });
+    renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+    renderer.outputColorSpace = THREE.SRGBColorSpace;
+    renderer.shadowMap.enabled = true;
+    renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+
+    const scene = new THREE.Scene();
+    scene.background = new THREE.Color('#BFC9CF');
+
+    const camera = new THREE.PerspectiveCamera(38, 1, 0.05, 50);
+    camera.position.set(0, 1.35, 3.3);
+
+    const controls = new OrbitControls(camera, canvas);
+    controls.target.set(0, 0.95, 0);
+    controls.enableDamping = true;
+    controls.update();
+
+    // Motivated single DirectionalLight + Hemisphere fill
+    const dirLight = new THREE.DirectionalLight('#F0C99A', 2.2);
+    dirLight.castShadow = true;
+    dirLight.shadow.mapSize.set(2048, 2048);
+    scene.add(dirLight);
+
+    const hemiLight = new THREE.HemisphereLight('#BFC9CF', '#5E6F82', 0.9);
+    scene.add(hemiLight);
+
+    // Seamless matte reference deck + 1.8m height guide
+    const floor = new THREE.Mesh(
+      new THREE.CircleGeometry(4.5, 48),
+      new THREE.MeshStandardMaterial({ color: '#CFCDC4', roughness: 0.92, metalness: 0.0 }),
+    );
+    floor.rotation.x = -Math.PI / 2;
+    floor.receiveShadow = true;
+    scene.add(floor);
+
+    const ring = new THREE.Mesh(
+      new THREE.RingGeometry(0.95, 0.98, 64),
+      new THREE.MeshBasicMaterial({ color: '#8E979E', side: THREE.DoubleSide }),
+    );
+    ring.rotation.x = -Math.PI / 2;
+    ring.position.y = 0.004;
+    scene.add(ring);
+
+    const LIGHT_PRESETS = {
+      c1: { bg: '#BFC9CF', dir: '#F0C99A', dirInt: 2.2, sky: '#BFC9CF', gnd: '#5E6F82', floor: '#CFCDC4' },
+      c0: { bg: '#2B2E44', dir: '#D9906A', dirInt: 2.3, sky: '#4A5A72', gnd: '#2B2E44', floor: '#8A8C92' },
+      c0b: { bg: '#2A2422', dir: '#E8B36B', dirInt: 2.1, sky: '#7A6A5B', gnd: '#2A2422', floor: '#7A6A5B' },
+      studio: { bg: '#E5E3DC', dir: '#F4F0E8', dirInt: 2.0, sky: '#E9E7DF', gnd: '#8E979E', floor: '#D9D7CF' },
+    };
+
+    function updateLight() {
+      const az = Number(document.getElementById('lightAz').value) * (Math.PI / 180);
+      const el = Number(document.getElementById('lightEl').value) * (Math.PI / 180);
+      document.getElementById('azVal').textContent = `${document.getElementById('lightAz').value} deg`;
+      document.getElementById('elVal').textContent = `${document.getElementById('lightEl').value} deg`;
+      const r = 6;
+      dirLight.position.set(r * Math.cos(el) * Math.sin(az), r * Math.sin(el), r * Math.cos(el) * Math.cos(az));
+    }
+
+    document.getElementById('lightPreset').addEventListener('change', (e) => {
+      const p = LIGHT_PRESETS[e.target.value] || LIGHT_PRESETS.c1;
+      scene.background = new THREE.Color(p.bg);
+      dirLight.color.set(p.dir);
+      dirLight.intensity = p.dirInt;
+      hemiLight.color.set(p.sky);
+      hemiLight.groundColor.set(p.gnd);
+      floor.material.color.set(p.floor);
+    });
+    document.getElementById('lightAz').addEventListener('input', updateLight);
+    document.getElementById('lightEl').addEventListener('input', updateLight);
+    updateLight();
+
+    const loader = new GLTFLoader();
+    loader.register((parser) => new VRMLoaderPlugin(parser));
+
+    let activeRoot = null;
+    let activeVrm = null;
+    let activeName = '';
+    let turntable = false;
+    let wireframe = false;
+    let autoBlink = true;
+    let lipLoop = false;
+    let poseMode = 'stance'; // 'stance' | 'apose' | 'tpose'
+
+    function applyArmPose(vrm) {
+      if (!vrm?.humanoid) return;
+      const h = vrm.humanoid;
+      const setRot = (b, x, y, z) => {
+        const n = h.getNormalizedBoneNode(b);
+        if (n) n.rotation.set(x, y, z);
+      };
+      const fingers = [
+        'IndexProximal', 'IndexIntermediate', 'MiddleProximal', 'MiddleIntermediate',
+        'RingProximal', 'RingIntermediate', 'LittleProximal', 'LittleIntermediate',
+      ];
+      if (poseMode === 'stance') {
+        setRot('hips', 0, 0.14, -0.02);
+        setRot('spine', -0.08, -0.08, 0);
+        setRot('leftUpperArm', 0.24, -0.10, 0.96);
+        setRot('rightUpperArm', 0.14, 0.10, -0.96);
+        setRot('leftLowerArm', 0, -0.68, 0);
+        setRot('rightLowerArm', 0, 0.58, 0);
+        setRot('leftUpperLeg', 0.20, 0.06, -0.09);
+        setRot('leftLowerLeg', -0.34, 0, 0);
+        setRot('leftFoot', 0.14, 0, 0.07);
+        setRot('rightUpperLeg', -0.14, -0.08, 0.11);
+        setRot('rightLowerLeg', -0.20, 0, 0);
+        setRot('rightFoot', 0.34, 0, -0.09);
+        for (const f of fingers) {
+          setRot('left' + f, 0, 0, 0.72);
+          setRot('right' + f, 0, 0, -0.72);
+        }
+      } else if (poseMode === 'apose') {
+        setRot('hips', 0, 0, 0);
+        setRot('spine', 0, 0, 0);
+        setRot('leftUpperArm', 0, 0, 1.05);
+        setRot('rightUpperArm', 0, 0, -1.05);
+        setRot('leftLowerArm', 0, -0.15, 0);
+        setRot('rightLowerArm', 0, 0.15, 0);
+        setRot('leftUpperLeg', 0, 0, -0.04);
+        setRot('leftLowerLeg', 0, 0, 0);
+        setRot('leftFoot', 0, 0, 0.03);
+        setRot('rightUpperLeg', 0, 0, 0.04);
+        setRot('rightLowerLeg', 0, 0, 0);
+        setRot('rightFoot', 0, 0, -0.03);
+        for (const f of fingers) {
+          setRot('left' + f, 0, 0, 0.25);
+          setRot('right' + f, 0, 0, -0.25);
+        }
+      } else {
+        setRot('hips', 0, 0, 0);
+        setRot('spine', 0, 0, 0);
+        setRot('leftUpperArm', 0, 0, 0);
+        setRot('rightUpperArm', 0, 0, 0);
+        setRot('leftLowerArm', 0, 0, 0);
+        setRot('rightLowerArm', 0, 0, 0);
+        setRot('leftUpperLeg', 0, 0, 0);
+        setRot('leftLowerLeg', 0, 0, 0);
+        setRot('leftFoot', 0, 0, 0);
+        setRot('rightUpperLeg', 0, 0, 0);
+        setRot('rightLowerLeg', 0, 0, 0);
+        setRot('rightFoot', 0, 0, 0);
+        for (const f of fingers) {
+          setRot('left' + f, 0, 0, 0);
+          setRot('right' + f, 0, 0, 0);
+        }
+      }
+    }
+
+    const VOWELS = ['aa', 'ih', 'ou', 'ee', 'oh'];
+    const REQUIRED_EXPRS = ['neutral', 'happy', 'angry', 'sad', 'relaxed', 'surprised', 'blink', 'blinkLeft', 'blinkRight', ...VOWELS];
+    const VALID_PREFIXES = ['face', 'eye', 'brow', 'hair', 'body_cloth', 'acc_metal', 'glass_', 'crystal_'];
+
+    function clearActiveModel() {
+      if (!activeRoot) return;
+      scene.remove(activeRoot);
+      activeRoot.traverse((obj) => {
+        if (obj.isMesh) {
+          obj.geometry?.dispose();
+          const mats = Array.isArray(obj.material) ? obj.material : [obj.material];
+          mats.forEach((m) => m?.dispose?.());
+        }
+      });
+      activeRoot = null;
+      activeVrm = null;
+    }
+
+    function inspectAndDisplay(gltf, label) {
+      clearActiveModel();
+      const vrm = gltf.userData.vrm || null;
+      if (vrm) {
+        VRMUtils.rotateVRM0(vrm);
+        applyArmPose(vrm);
+      }
+      const root = vrm ? vrm.scene : gltf.scene;
+      activeVrm = vrm;
+      activeRoot = root;
+      activeName = label;
+      modelLabel.textContent = label;
+
+      let tris = 0;
+      let faceTris = 0;
+      let hairTris = 0;
+      let bodyTris = 0;
+      const matNames = new Set();
+      let hasSmooth = false;
+      let hasColor0 = false;
+
+      root.traverse((obj) => {
+        if (!obj.isMesh) return;
+        obj.castShadow = true;
+        obj.receiveShadow = true;
+        const g = obj.geometry;
+        let meshTris = 0;
+        if (g.index) meshTris = Math.floor(g.index.count / 3);
+        else if (g.attributes.position) meshTris = Math.floor(g.attributes.position.count / 3);
+        tris += meshTris;
+        if (g.attributes._SMOOTH_NORMAL || g.attributes._smooth_normal) hasSmooth = true;
+        if (g.attributes.color) hasColor0 = true;
+
+        const mats = Array.isArray(obj.material) ? obj.material : [obj.material];
+        const firstMat = (mats[0]?.name || obj.name || '').toLowerCase();
+        if (firstMat.startsWith('face') || firstMat.startsWith('eye') || firstMat.startsWith('brow')) {
+          if (obj.name.toLowerCase().includes('face')) faceTris += meshTris;
+          else bodyTris += meshTris;
+        } else if (firstMat.startsWith('hair')) {
+          hairTris += meshTris;
+        } else {
+          bodyTris += meshTris;
+        }
+        mats.forEach((m) => {
+          if (m) {
+            m.wireframe = wireframe;
+            const nm = (m.name || '<unnamed>').replace(/\s*\(Outline\)$/i, '');
+            matNames.add(nm);
+            if (nm.toLowerCase().startsWith('glass_') || nm.toLowerCase().startsWith('brow')) {
+              m.depthWrite = false;
+              obj.castShadow = false;
+            }
+          }
+        });
+      });
+
+      scene.add(root);
+      const box = new THREE.Box3().setFromObject(root);
+      const height = box.max.y - box.min.y;
+      if (Math.abs(box.min.y) > 0.001) root.position.y -= box.min.y;
+      root.updateMatrixWorld(true);
+      vrm?.springBoneManager?.reset();
+
+      const badMats = [...matNames].filter((n) => !VALID_PREFIXES.some((p) => n.toLowerCase().startsWith(p)));
+      const springCount = vrm?.springBoneManager?.joints?.size ?? 0;
+
+      renderer.render(scene, camera);
+      const pct = (n) => (tris > 0 ? Math.round((n / tris) * 100) : 0);
+      metricsEl.innerHTML = `
+        <div class="${tris <= 25000 ? 'status-pass' : 'status-fail'}">Tris: ${tris.toLocaleString()} (cap 25,000)</div>
+        <div>Split F/H/B: ${pct(faceTris)}% / ${pct(hairTris)}% / ${pct(bodyTris)}%</div>
+        <div>Height: ${height.toFixed(2)} m</div>
+        <div class="${matNames.size <= 8 && badMats.length === 0 ? 'status-pass' : 'status-fail'}">Materials: ${matNames.size} (${badMats.length === 0 ? 'names OK' : 'bad: ' + badMats.join(', ')})</div>
+        <div class="${renderer.info.render.calls <= 18 ? 'status-pass' : 'status-fail'}">Draw Calls: ${renderer.info.render.calls}</div>
+        <div class="${hasSmooth ? 'status-pass' : 'status-fail'}">_SMOOTH_NORMAL: ${hasSmooth ? 'YES' : 'MISSING'}</div>
+        <div>COLOR_0 Mask: ${hasColor0 ? 'YES' : 'absent'}</div>
+        <div class="${vrm?.humanoid ? 'status-pass' : 'status-fail'}">VRM Humanoid: ${vrm?.humanoid ? 'DETECTED' : 'NONE'}</div>
+        <div>SpringBone Joints: ${springCount}</div>
+      `;
+
+      buildExpressionControls(vrm);
+      statusOverlay.textContent = `Loaded: ${label} (${tris.toLocaleString()} tris, ${height.toFixed(2)} m)`;
+      setCameraPreset('front');
+      setTimeout(renderSilhouette64, 120);
+    }
+
+    function buildExpressionControls(vrm) {
+      if (!vrm?.expressionManager) {
+        exprListEl.innerHTML = '<div style="font-size: 14px; color: var(--ax-slate-mid);">No VRM expression manager on this file.</div>';
+        return;
+      }
+      const em = vrm.expressionManager;
+      const available = em.expressions.map((e) => e.expressionName);
+      const availLower = new Set(available.map((a) => a.toLowerCase()));
+      const presentCount = REQUIRED_EXPRS.filter((n) => availLower.has(n.toLowerCase())).length;
+
+      exprListEl.innerHTML = `<div class="${presentCount >= 14 ? 'status-pass' : 'status-fail'}" style="font-size:14px;">Required Presets: ${presentCount} / 14</div>`;
+      for (const name of available) {
+        const row = document.createElement('label');
+        row.innerHTML = `<span>${name}</span><input type="range" min="0" max="1" step="0.05" value="0" />`;
+        row.querySelector('input').addEventListener('input', (e) => {
+          em.setValue(name, Number(e.target.value));
+        });
+        exprListEl.appendChild(row);
+      }
+    }
+
+    function renderSilhouette64() {
+      if (!activeRoot) return;
+      const prevBg = scene.background;
+      const prevFloor = floor.visible;
+      const prevRing = ring.visible;
+      const savedMats = [];
+
+      const blackMat = new THREE.MeshBasicMaterial({ color: 0x000000 });
+      activeRoot.traverse((obj) => {
+        if (obj.isMesh) {
+          savedMats.push([obj, obj.material]);
+          obj.material = blackMat;
+        }
+      });
+      scene.background = new THREE.Color('#E9E7DF');
+      floor.visible = false;
+      ring.visible = false;
+      renderer.render(scene, camera);
+
+      silCtx.fillStyle = '#E9E7DF';
+      silCtx.fillRect(0, 0, 64, 64);
+      const w = canvas.width;
+      const h = canvas.height;
+      const crop = Math.min(w, h);
+      silCtx.drawImage(canvas, (w - crop) / 2, (h - crop) / 2, crop, crop, 0, 0, 64, 64);
+
+      for (const [obj, mat] of savedMats) obj.material = mat;
+      blackMat.dispose();
+      scene.background = prevBg;
+      floor.visible = prevFloor;
+      ring.visible = prevRing;
+      renderer.render(scene, camera);
+    }
+
+    function setCameraPreset(preset) {
+      const presets = {
+        front: { pos: [0, 1.25, 3.2], target: [0, 0.92, 0] },
+        threeQuarter: { pos: [2.1, 1.32, 2.5], target: [0, 0.95, 0] },
+        side: { pos: [3.1, 1.25, 0], target: [0, 0.92, 0] },
+        back: { pos: [0, 1.25, -3.2], target: [0, 0.92, 0] },
+        face: { pos: [0.22, 1.56, 0.95], target: [0, 1.50, 0] },
+      };
+      const cfg = presets[preset] || presets.front;
+      camera.position.set(...cfg.pos);
+      controls.target.set(...cfg.target);
+      controls.update();
+    }
+
+    document.querySelectorAll('[data-cam]').forEach((btn) => {
+      btn.addEventListener('click', () => setCameraPreset(btn.dataset.cam));
+    });
+
+    document.getElementById('btnTurntable').addEventListener('click', (e) => {
+      turntable = !turntable;
+      e.target.textContent = `Turntable: ${turntable ? 'ON' : 'OFF'}`;
+      e.target.classList.toggle('active', turntable);
+    });
+
+    document.getElementById('btnGrayscale').addEventListener('click', (e) => {
+      const on = canvas.classList.toggle('grayscale');
+      e.target.textContent = `Grayscale: ${on ? 'ON' : 'OFF'}`;
+      e.target.classList.toggle('active', on);
+    });
+
+    document.getElementById('btnWireframe').addEventListener('click', (e) => {
+      wireframe = !wireframe;
+      e.target.textContent = `Wireframe: ${wireframe ? 'ON' : 'OFF'}`;
+      e.target.classList.toggle('active', wireframe);
+      activeRoot?.traverse((o) => {
+        if (!o.isMesh) return;
+        const mats = Array.isArray(o.material) ? o.material : [o.material];
+        mats.forEach((m) => { if (m) m.wireframe = wireframe; });
+      });
+    });
+
+    document.getElementById('btnPose').addEventListener('click', (e) => {
+      poseMode = poseMode === 'stance' ? 'apose' : poseMode === 'apose' ? 'tpose' : 'stance';
+      const label = poseMode === 'stance' ? 'Combat Stance' : poseMode === 'apose' ? 'A-Pose' : 'T-Pose';
+      e.target.textContent = `Pose: ${label}`;
+      e.target.classList.toggle('active', poseMode !== 'tpose');
+      applyArmPose(activeVrm);
+      setTimeout(renderSilhouette64, 80);
+    });
+
+    document.getElementById('btnAutoBlink').addEventListener('click', (e) => {
+      autoBlink = !autoBlink;
+      e.target.textContent = `Auto Blink: ${autoBlink ? 'ON' : 'OFF'}`;
+    });
+
+    document.getElementById('btnLipTest').addEventListener('click', (e) => {
+      lipLoop = !lipLoop;
+      e.target.textContent = `Vowel Loop: ${lipLoop ? 'ON' : 'OFF'}`;
+      e.target.classList.toggle('active', lipLoop);
+    });
+
+    document.getElementById('btnSnapSil').addEventListener('click', renderSilhouette64);
+
+    async function loadFromUrl(url, label) {
+      statusOverlay.textContent = `Loading ${label}...`;
+      try {
+        const gltf = await loader.loadAsync(url);
+        inspectAndDisplay(gltf, label);
+      } catch (err) {
+        statusOverlay.textContent = `Failed to load ${label}: ${err.message}`;
+      }
+    }
+
+    function loadFile(file) {
+      if (!file) return;
+      const blobUrl = URL.createObjectURL(file);
+      loadFromUrl(blobUrl, file.name).finally(() => URL.revokeObjectURL(blobUrl));
+    }
+
+    document.getElementById('fileInput').addEventListener('change', (e) => loadFile(e.target.files?.[0]));
+    const dropzone = document.getElementById('dropzone');
+    dropzone.addEventListener('dragover', (e) => { e.preventDefault(); dropzone.classList.add('dragover'); });
+    dropzone.addEventListener('dragleave', () => dropzone.classList.remove('dragover'));
+    dropzone.addEventListener('drop', (e) => {
+      e.preventDefault();
+      dropzone.classList.remove('dragover');
+      loadFile(e.dataTransfer?.files?.[0]);
+    });
+
+    // Populate manifest dropdown
+    fetch('/assets/models/manifest.json')
+      .then((r) => (r.ok ? r.json() : { models: {} }))
+      .then((data) => {
+        const entries = Object.entries(data.models || {});
+        manifestSelect.innerHTML = entries.length === 0
+          ? '<option value="">-- manifest.json has 0 models (drop a file above) --</option>'
+          : '<option value="">-- Select registered model --</option>' +
+            entries.map(([id, url]) => `<option value="${url}">${id} (${url})</option>`).join('');
+      })
+      .catch(() => {
+        manifestSelect.innerHTML = '<option value="">-- manifest.json unavailable --</option>';
+      });
+
+    manifestSelect.addEventListener('change', (e) => {
+      if (e.target.value) loadFromUrl(e.target.value, e.target.options[e.target.selectedIndex].text);
+    });
+
+    // Rubric calculator
+    const rubricInputs = [...document.querySelectorAll('.rubric-in')];
+    const rubricScoreEl = document.getElementById('rubricScore');
+    function updateRubric() {
+      const sum = rubricInputs.reduce((acc, el) => acc + Math.max(0, Math.min(Number(el.max), Number(el.value) || 0)), 0);
+      rubricScoreEl.textContent = `${sum} / 100 (${sum >= 80 ? 'PASS' : 'FAIL'})`;
+      return sum;
+    }
+    rubricInputs.forEach((el) => el.addEventListener('input', updateRubric));
+
+    document.getElementById('btnCopyRow').addEventListener('click', async () => {
+      const sum = updateRubric();
+      const verdict = sum >= 80 ? '**DITERIMA**' : '**REVISI**';
+      const md = `| \`${activeName || 'model_id'}\` | PASS | \`${sum} / 100\` | ${verdict} |`;
+      try {
+        await navigator.clipboard.writeText(md);
+        statusOverlay.textContent = `Copied rubric row: ${md}`;
+      } catch {
+        statusOverlay.textContent = md;
+      }
+    });
+
+    function resize() {
+      const rect = canvas.parentElement.getBoundingClientRect();
+      renderer.setSize(rect.width, rect.height, false);
+      camera.aspect = rect.width / Math.max(1, rect.height);
+      camera.updateProjectionMatrix();
+    }
+    window.addEventListener('resize', resize);
+    resize();
+
+    const clock = new THREE.Clock();
+    let elapsed = 0;
+    function animate() {
+      requestAnimationFrame(animate);
+      const dt = Math.min(clock.getDelta(), 0.05);
+      elapsed += dt;
+      if (turntable && activeRoot) activeRoot.rotation.y += dt * 0.65;
+
+      if (activeVrm) {
+        const em = activeVrm.expressionManager;
+        if (em && autoBlink) {
+          const cycle = elapsed % 4.0;
+          const blinkVal = cycle > 3.82 ? Math.sin(((cycle - 3.82) / 0.18) * Math.PI) : 0;
+          em.setValue('blink', blinkVal);
+        }
+        if (em && lipLoop) {
+          const idx = Math.floor(elapsed * 2.5) % VOWELS.length;
+          VOWELS.forEach((v, i) => em.setValue(v, i === idx ? 0.75 : 0));
+        }
+        activeVrm.update(dt);
+      }
+
+      controls.update();
+      renderer.render(scene, camera);
+    }
+    animate();
+  </script>
+</body>
+</html>
