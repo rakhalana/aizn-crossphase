@@ -1,0 +1,265 @@
+{
+  "meta": {
+    "project": "Aizn Zero: Crossphase",
+    "version": "1.0.0",
+    "principle": "Two Ways of Seeing Time: Axiom projects the future (Porcelain + Graphite + Instrument Teal/Cobalt), Rite anchors the past (Indigo Ink + Oxblood + Antique Bronze), Crossphase marks their intersection (#CFC6F0 Seam).",
+    "valueRatioRule": "50% midtone / 30% dark / 20% light and restrained accent",
+    "zeroTailwindDefaults": true
+  },
+  "surfaces": {
+    "axiom": {
+      "porcelain": "#E9E7DF",
+      "porcelainWarm": "#F2EFE7",
+      "graphite": "#262A2E",
+      "slateMid": "#4D565E",
+      "hairline": "#8E979E",
+      "cobaltMark": "#3A5A94",
+      "tealInstrument": "#2A7A70",
+      "tealBright": "#36998D",
+      "shadowHue": "#5B6E8C",
+      "outline": "#181D24"
+    },
+    "rite": {
+      "ink": "#1B1830",
+      "inkElevated": "#26213F",
+      "oxblood": "#6B1F2E",
+      "bronze": "#B08A4A",
+      "bronzeLight": "#D6B577",
+      "darkCloth": "#2A1D2E",
+      "vermilion": "#C8402D",
+      "vellum": "#EFE8DA",
+      "shadowHue": "#4A2340",
+      "outline": "#1C1118"
+    },
+    "crossphase": {
+      "seam": "#CFC6F0",
+      "warmWhite": "#F4F0E8",
+      "fractureDeep": "#382D54"
+    },
+    "semantic": {
+      "healPale": "#BFE3C9",
+      "healTextOnLight": "#1E5E42",
+      "dangerOnLight": "#9C2626",
+      "dangerOnDark": "#F09B8C",
+      "skinShadowWarm": "#C98272",
+      "skinOutline": "#4A2B2B"
+    }
+  },
+  "domains": {
+    "kinetic": {
+      "base": "#D9772B",
+      "highlight": "#F2C58A",
+      "onPorcelain": "#9A4B12"
+    },
+    "phase": {
+      "base": "#2FA39A",
+      "highlight": "#A9E0D8",
+      "onPorcelain": "#1B6B64"
+    },
+    "arcane": {
+      "base": "#B8323B",
+      "highlight": "#E8A27A",
+      "onPorcelain": "#98222B"
+    }
+  },
+  "uiContrastPairs": [
+    { "name": "Axiom primary text on porcelain", "fg": "#262A2E", "bg": "#E9E7DF", "minRatio": 4.5 },
+    { "name": "Axiom secondary text on porcelain", "fg": "#475059", "bg": "#E9E7DF", "minRatio": 4.5 },
+    { "name": "Axiom cobalt mark on porcelain", "fg": "#2E4A7D", "bg": "#E9E7DF", "minRatio": 4.5 },
+    { "name": "Axiom teal instrument on porcelain", "fg": "#1E665D", "bg": "#E9E7DF", "minRatio": 4.5 },
+    { "name": "Axiom porcelain text on graphite", "fg": "#E9E7DF", "bg": "#262A2E", "minRatio": 4.5 },
+    { "name": "Rite warm white text on indigo ink", "fg": "#F4F0E8", "bg": "#1B1830", "minRatio": 4.5 },
+    { "name": "Rite bronze light label on indigo ink", "fg": "#D6B577", "bg": "#1B1830", "minRatio": 4.5 },
+    { "name": "Rite seam highlight on indigo ink", "fg": "#CFC6F0", "bg": "#1B1830", "minRatio": 4.5 },
+    { "name": "Rite warm white text on oxblood", "fg": "#F4F0E8", "bg": "#6B1F2E", "minRatio": 4.5 },
+    { "name": "Rite ink text on vellum", "fg": "#1B1830", "bg": "#EFE8DA", "minRatio": 4.5 },
+    { "name": "Domain Kinetic badge on porcelain", "fg": "#9A4B12", "bg": "#E9E7DF", "minRatio": 4.5 },
+    { "name": "Domain Phase badge on porcelain", "fg": "#1B6B64", "bg": "#E9E7DF", "minRatio": 4.5 },
+    { "name": "Domain Arcane badge on porcelain", "fg": "#98222B", "bg": "#E9E7DF", "minRatio": 4.5 },
+    { "name": "Cutscene dialogue on dark scrim", "fg": "#F4F0E8", "bg": "#14131E", "minRatio": 4.5 },
+    { "name": "Action button bronze on ink (large UI)", "fg": "#B08A4A", "bg": "#1B1830", "minRatio": 3.0 }
+  ],
+  "characters": {
+    "kaelen": {
+      "faction": "axiom",
+      "domain": "kinetic",
+      "base": "#2D4668",
+      "secondary": "#E6E4DC",
+      "accent": "#C98B3A",
+      "shadowHue": "#4A5A78",
+      "outline": "#14181F",
+      "hair": "#C9CED2",
+      "hairTip": "#8FC3D6",
+      "eye": "#5E8FA6"
+    },
+    "sera": {
+      "faction": "axiom",
+      "domain": "phase",
+      "base": "#EDEBE4",
+      "secondary": "#4D5A66",
+      "accent": "#27B0A2",
+      "shadowHue": "#5B6F86",
+      "outline": "#151A20",
+      "hair": "#12161E",
+      "hairTip": "#27B0A2",
+      "eye": "#38A8A5",
+      "eyeSecondary": "#D9A441"
+    },
+    "renji": {
+      "faction": "axiom",
+      "domain": "arcane",
+      "base": "#A66E7C",
+      "secondary": "#ECEAE3",
+      "accent": "#D98B93",
+      "shadowHue": "#6E7894",
+      "outline": "#1A1620",
+      "hair": "#232048",
+      "hairTip": "#B9BEC6",
+      "eye": "#6C8CA8"
+    },
+    "mira": {
+      "faction": "axiom",
+      "domain": "kinetic",
+      "base": "#C27B24",
+      "secondary": "#2C2B2A",
+      "accent": "#E0762E",
+      "shadowHue": "#8A5A2E",
+      "outline": "#1D1410",
+      "hair": "#B5532A",
+      "hairTip": "#E9A97A",
+      "eye": "#D79A2B"
+    },
+    "noel": {
+      "faction": "axiom",
+      "domain": "phase",
+      "base": "#8C9AA6",
+      "secondary": "#DCDDD8",
+      "accent": "#A8D8E2",
+      "shadowHue": "#6F829A",
+      "outline": "#1B2026",
+      "hair": "#E9EAEC",
+      "hairTip": "#A9C4D6",
+      "eye": "#4F8A94"
+    },
+    "lyra": {
+      "faction": "rite",
+      "domain": "arcane",
+      "base": "#DFC592",
+      "secondary": "#7A2430",
+      "accent": "#B8934A",
+      "shadowHue": "#8A6A78",
+      "outline": "#2A1A1E",
+      "hair": "#EBD9A8",
+      "hairTip": "#C9964A",
+      "eye": "#A83A3E"
+    },
+    "dante": {
+      "faction": "rite",
+      "domain": "phase",
+      "base": "#44635C",
+      "secondary": "#3B2A3A",
+      "accent": "#B28A45",
+      "shadowHue": "#4A3452",
+      "outline": "#150F13",
+      "hair": "#1D1519",
+      "hairTip": "#7C2A3A",
+      "eye": "#6FB8A6"
+    },
+    "isolde": {
+      "faction": "rite",
+      "domain": "arcane",
+      "base": "#8B2232",
+      "secondary": "#2B1218",
+      "accent": "#C99B52",
+      "shadowHue": "#4A1F3A",
+      "outline": "#1A0C10",
+      "hair": "#A8232F",
+      "hairTip": "#E8826B",
+      "eye": "#B8403A"
+    },
+    "malakor": {
+      "faction": "rite",
+      "domain": "kinetic",
+      "base": "#17151A",
+      "secondary": "#6E1D28",
+      "accent": "#A9823F",
+      "shadowHue": "#2E2A3A",
+      "outline": "#0F0E12",
+      "hair": "#3B4048",
+      "hairTip": "#D5D8DC",
+      "eye": "#B08A3E"
+    },
+    "vespera": {
+      "faction": "rite",
+      "domain": "phase",
+      "base": "#493058",
+      "secondary": "#CFC3AE",
+      "accent": "#D87A8C",
+      "shadowHue": "#3E2A4A",
+      "outline": "#130C16",
+      "hair": "#1F1426",
+      "hairTip": "#C26A7E",
+      "eye": "#B25A78"
+    }
+  },
+  "locations": {
+    "C0_title_pylon3": {
+      "name": "Pylon 3 - Night of the Severed Pylons",
+      "timeOfDay": "Warm-Blue Dusk",
+      "palette": ["#2B2E44", "#D9906A", "#4A5A72", "#CFCDC4"]
+    },
+    "C0b_seam_safehouse": {
+      "name": "Seam Safehouse (Cinder Canal Tram Depot)",
+      "timeOfDay": "Warm Tungsten Interior Evening",
+      "palette": ["#2A2422", "#E8B36B", "#7A6A5B", "#E9E7DF"]
+    },
+    "C1_axiom_yard": {
+      "name": "Axiom Calibration Yard (Stage 1)",
+      "timeOfDay": "Overcast Afternoon over Cinder Canal",
+      "palette": ["#BFC9CF", "#F0C99A", "#5E6F82", "#CFCDC4"],
+      "accents": ["#D9A233", "#E58A3A"]
+    },
+    "C2_mag_rail_09": {
+      "name": "Mag-Rail Conduit 09 (Stage 2)",
+      "timeOfDay": "High-Altitude Pre-Dawn",
+      "palette": ["#6F86A6", "#E8B89A", "#4B5663", "#D6D9E0"],
+      "accents": ["#E8913A", "#7FD3CB"]
+    },
+    "C3_salt_rune_vault": {
+      "name": "Beneath the Salt-Rune Vault (Stage 3)",
+      "timeOfDay": "Subterranean Brazier Vault",
+      "palette": ["#1A1216", "#D98A3A", "#E7B7B0", "#2A2024"],
+      "accents": ["#B08A4A"]
+    },
+    "C4_iron_spire": {
+      "name": "Iron Spire Pylon Bastion (Stage 4)",
+      "timeOfDay": "Stormy Dusk",
+      "palette": ["#3B4658", "#B58A7A", "#6C7782", "#BFE2E6"],
+      "accents": ["#D79A45", "#A4363A"]
+    },
+    "C5_cursed_gallery": {
+      "name": "Cursed Gallery of St. Ash (Stage 5)",
+      "timeOfDay": "Cracked Rose-Window Ash Haze",
+      "palette": ["#CFC8C0", "#3A3438", "#D8A7C6", "#E9E2D8"],
+      "accents": ["#B03A3E", "#3A2B3C"]
+    },
+    "C6_vector_plaza": {
+      "name": "Vector Convergence Plaza (Stage 6)",
+      "timeOfDay": "Smoky Evacuation Afternoon",
+      "palette": ["#7E7A86", "#E3A98A", "#A9A59D", "#8CB0B8"],
+      "accents": ["#CDBEF2", "#C75A5A"]
+    },
+    "C7_collider_bridge": {
+      "name": "Twin Theorem Collider Bridge (Stage 7)",
+      "timeOfDay": "Split Chasm Night",
+      "palette": ["#0F1224", "#B9B0E8", "#CFE6EE", "#6B7078"],
+      "accents": ["#C06A4A"]
+    },
+    "C8_crossphase_sanctum": {
+      "name": "Crossphase Zero Sanctum (Stage 8)",
+      "timeOfDay": "Frozen Eclipse Moment",
+      "palette": ["#14111C", "#F2EEF8", "#CFE0E6", "#D9A06A"],
+      "accents": ["#A8343C", "#1B1822"]
+    }
+  }
+}

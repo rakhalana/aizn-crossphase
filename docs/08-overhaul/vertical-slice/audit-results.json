@@ -1,0 +1,639 @@
+{
+  "capturedAt": "2026-12-25T16:04:25.076Z",
+  "consoleErrors": [],
+  "externalRequests": [],
+  "occlusionResults": {
+    "desktop": [
+      {
+        "slot": 0,
+        "totalPct": 10.41,
+        "rows": [
+          {
+            "unitId": "teamA_0_kaelen",
+            "characterId": "kaelen",
+            "slotIndex": 0,
+            "viewportPct": 3.48,
+            "dithered": false
+          },
+          {
+            "unitId": "teamA_1_sera",
+            "characterId": "sera",
+            "slotIndex": 1,
+            "viewportPct": 2.54,
+            "dithered": false
+          },
+          {
+            "unitId": "teamA_2_lyra",
+            "characterId": "lyra",
+            "slotIndex": 2,
+            "viewportPct": 3.12,
+            "dithered": false
+          },
+          {
+            "unitId": "teamA_3_dante",
+            "characterId": "dante",
+            "slotIndex": 3,
+            "viewportPct": 1.28,
+            "dithered": false
+          }
+        ]
+      },
+      {
+        "slot": 1,
+        "totalPct": 10.52,
+        "rows": [
+          {
+            "unitId": "teamA_0_kaelen",
+            "characterId": "kaelen",
+            "slotIndex": 0,
+            "viewportPct": 3.46,
+            "dithered": false
+          },
+          {
+            "unitId": "teamA_1_sera",
+            "characterId": "sera",
+            "slotIndex": 1,
+            "viewportPct": 2.61,
+            "dithered": false
+          },
+          {
+            "unitId": "teamA_2_lyra",
+            "characterId": "lyra",
+            "slotIndex": 2,
+            "viewportPct": 3.22,
+            "dithered": false
+          },
+          {
+            "unitId": "teamA_3_dante",
+            "characterId": "dante",
+            "slotIndex": 3,
+            "viewportPct": 1.22,
+            "dithered": false
+          }
+        ]
+      },
+      {
+        "slot": 2,
+        "totalPct": 10.39,
+        "rows": [
+          {
+            "unitId": "teamA_0_kaelen",
+            "characterId": "kaelen",
+            "slotIndex": 0,
+            "viewportPct": 2.2,
+            "dithered": false
+          },
+          {
+            "unitId": "teamA_1_sera",
+            "characterId": "sera",
+            "slotIndex": 1,
+            "viewportPct": 2.05,
+            "dithered": false
+          },
+          {
+            "unitId": "teamA_2_lyra",
+            "characterId": "lyra",
+            "slotIndex": 2,
+            "viewportPct": 3.06,
+            "dithered": false
+          },
+          {
+            "unitId": "teamA_3_dante",
+            "characterId": "dante",
+            "slotIndex": 3,
+            "viewportPct": 3.08,
+            "dithered": false
+          }
+        ]
+      },
+      {
+        "slot": 3,
+        "totalPct": 10.18,
+        "rows": [
+          {
+            "unitId": "teamA_0_kaelen",
+            "characterId": "kaelen",
+            "slotIndex": 0,
+            "viewportPct": 2.12,
+            "dithered": false
+          },
+          {
+            "unitId": "teamA_1_sera",
+            "characterId": "sera",
+            "slotIndex": 1,
+            "viewportPct": 1.98,
+            "dithered": false
+          },
+          {
+            "unitId": "teamA_2_lyra",
+            "characterId": "lyra",
+            "slotIndex": 2,
+            "viewportPct": 2.98,
+            "dithered": false
+          },
+          {
+            "unitId": "teamA_3_dante",
+            "characterId": "dante",
+            "slotIndex": 3,
+            "viewportPct": 3.1,
+            "dithered": false
+          }
+        ]
+      }
+    ],
+    "mobile": [
+      {
+        "slot": 0,
+        "totalPct": 9.61,
+        "rows": [
+          {
+            "unitId": "teamA_0_kaelen",
+            "characterId": "kaelen",
+            "slotIndex": 0,
+            "viewportPct": 2.86,
+            "dithered": false
+          },
+          {
+            "unitId": "teamA_1_sera",
+            "characterId": "sera",
+            "slotIndex": 1,
+            "viewportPct": 2.09,
+            "dithered": false
+          },
+          {
+            "unitId": "teamA_2_lyra",
+            "characterId": "lyra",
+            "slotIndex": 2,
+            "viewportPct": 2.56,
+            "dithered": false
+          },
+          {
+            "unitId": "teamA_3_dante",
+            "characterId": "dante",
+            "slotIndex": 3,
+            "viewportPct": 2.1,
+            "dithered": false
+          }
+        ]
+      },
+      {
+        "slot": 1,
+        "totalPct": 9.82,
+        "rows": [
+          {
+            "unitId": "teamA_0_kaelen",
+            "characterId": "kaelen",
+            "slotIndex": 0,
+            "viewportPct": 2.84,
+            "dithered": false
+          },
+          {
+            "unitId": "teamA_1_sera",
+            "characterId": "sera",
+            "slotIndex": 1,
+            "viewportPct": 2.15,
+            "dithered": false
+          },
+          {
+            "unitId": "teamA_2_lyra",
+            "characterId": "lyra",
+            "slotIndex": 2,
+            "viewportPct": 2.65,
+            "dithered": false
+          },
+          {
+            "unitId": "teamA_3_dante",
+            "characterId": "dante",
+            "slotIndex": 3,
+            "viewportPct": 2.19,
+            "dithered": false
+          }
+        ]
+      },
+      {
+        "slot": 2,
+        "totalPct": 8.54,
+        "rows": [
+          {
+            "unitId": "teamA_0_kaelen",
+            "characterId": "kaelen",
+            "slotIndex": 0,
+            "viewportPct": 1.81,
+            "dithered": false
+          },
+          {
+            "unitId": "teamA_1_sera",
+            "characterId": "sera",
+            "slotIndex": 1,
+            "viewportPct": 1.68,
+            "dithered": false
+          },
+          {
+            "unitId": "teamA_2_lyra",
+            "characterId": "lyra",
+            "slotIndex": 2,
+            "viewportPct": 2.52,
+            "dithered": false
+          },
+          {
+            "unitId": "teamA_3_dante",
+            "characterId": "dante",
+            "slotIndex": 3,
+            "viewportPct": 2.53,
+            "dithered": false
+          }
+        ]
+      },
+      {
+        "slot": 3,
+        "totalPct": 8.37,
+        "rows": [
+          {
+            "unitId": "teamA_0_kaelen",
+            "characterId": "kaelen",
+            "slotIndex": 0,
+            "viewportPct": 1.75,
+            "dithered": false
+          },
+          {
+            "unitId": "teamA_1_sera",
+            "characterId": "sera",
+            "slotIndex": 1,
+            "viewportPct": 1.63,
+            "dithered": false
+          },
+          {
+            "unitId": "teamA_2_lyra",
+            "characterId": "lyra",
+            "slotIndex": 2,
+            "viewportPct": 2.45,
+            "dithered": false
+          },
+          {
+            "unitId": "teamA_3_dante",
+            "characterId": "dante",
+            "slotIndex": 3,
+            "viewportPct": 2.54,
+            "dithered": false
+          }
+        ]
+      }
+    ]
+  },
+  "memoryCycle": {
+    "battle1Diag": {
+      "drawCalls": 514,
+      "triangles": 213103,
+      "geometries": 191,
+      "textures": 190,
+      "quality": "standard",
+      "theme": "axiom"
+    },
+    "battleLastDiag": {
+      "drawCalls": 509,
+      "triangles": 213043,
+      "geometries": 191,
+      "textures": 190,
+      "quality": "standard",
+      "theme": "axiom"
+    }
+  },
+  "audits": [
+    {
+      "screen": "Title",
+      "viewport": "1920x1080",
+      "totalText": 10,
+      "under14": 0,
+      "under13": 0,
+      "minFont": 14,
+      "smallSamples": [],
+      "totalBtns": 5,
+      "smallBtns": 0,
+      "smallBtnSamples": [],
+      "deepBorderNodes": 0,
+      "diag": {
+        "drawCalls": 399,
+        "triangles": 176985,
+        "geometries": 119,
+        "textures": 166,
+        "quality": "standard",
+        "theme": "title"
+      }
+    },
+    {
+      "screen": "Title",
+      "viewport": "844x390",
+      "totalText": 10,
+      "under14": 0,
+      "under13": 0,
+      "minFont": 14,
+      "smallSamples": [],
+      "totalBtns": 5,
+      "smallBtns": 0,
+      "smallBtnSamples": [],
+      "deepBorderNodes": 0,
+      "diag": {
+        "drawCalls": 400,
+        "triangles": 176997,
+        "geometries": 119,
+        "textures": 166,
+        "quality": "standard",
+        "theme": "title"
+      }
+    },
+    {
+      "screen": "Settings",
+      "viewport": "1920x1080",
+      "totalText": 31,
+      "under14": 0,
+      "under13": 0,
+      "minFont": 14,
+      "smallSamples": [],
+      "totalBtns": 14,
+      "smallBtns": 0,
+      "smallBtnSamples": [],
+      "deepBorderNodes": 0,
+      "diag": {
+        "drawCalls": 397,
+        "triangles": 176961,
+        "geometries": 119,
+        "textures": 166,
+        "quality": "standard",
+        "theme": "title"
+      }
+    },
+    {
+      "screen": "Codex",
+      "viewport": "1920x1080",
+      "totalText": 75,
+      "under14": 0,
+      "under13": 0,
+      "minFont": 14,
+      "smallSamples": [],
+      "totalBtns": 18,
+      "smallBtns": 0,
+      "smallBtnSamples": [],
+      "deepBorderNodes": 0,
+      "diag": {
+        "drawCalls": 397,
+        "triangles": 176961,
+        "geometries": 0,
+        "textures": 83,
+        "quality": "standard",
+        "theme": "title"
+      }
+    },
+    {
+      "screen": "Codex",
+      "viewport": "844x390",
+      "totalText": 16,
+      "under14": 5,
+      "under13": 0,
+      "minFont": 13,
+      "smallSamples": [
+        {
+          "txt": "striker",
+          "fs": 13
+        },
+        {
+          "txt": "disruptor",
+          "fs": 13
+        },
+        {
+          "txt": "Locked (50)",
+          "fs": 13
+        },
+        {
+          "txt": "Locked (70)",
+          "fs": 13
+        },
+        {
+          "txt": "Locked (90)",
+          "fs": 13
+        }
+      ],
+      "totalBtns": 18,
+      "smallBtns": 0,
+      "smallBtnSamples": [],
+      "deepBorderNodes": 0,
+      "diag": {
+        "drawCalls": 397,
+        "triangles": 176961,
+        "geometries": 0,
+        "textures": 83,
+        "quality": "standard",
+        "theme": "title"
+      }
+    },
+    {
+      "screen": "StageSelect",
+      "viewport": "1920x1080",
+      "totalText": 36,
+      "under14": 0,
+      "under13": 0,
+      "minFont": 14,
+      "smallSamples": [],
+      "totalBtns": 3,
+      "smallBtns": 0,
+      "smallBtnSamples": [],
+      "deepBorderNodes": 0,
+      "diag": {
+        "drawCalls": 64,
+        "triangles": 1294,
+        "geometries": 0,
+        "textures": 1,
+        "quality": "standard",
+        "theme": "title"
+      }
+    },
+    {
+      "screen": "StageSelect",
+      "viewport": "844x390",
+      "totalText": 36,
+      "under14": 0,
+      "under13": 0,
+      "minFont": 14,
+      "smallSamples": [],
+      "totalBtns": 3,
+      "smallBtns": 0,
+      "smallBtnSamples": [],
+      "deepBorderNodes": 0,
+      "diag": {
+        "drawCalls": 64,
+        "triangles": 1294,
+        "geometries": 0,
+        "textures": 1,
+        "quality": "standard",
+        "theme": "title"
+      }
+    },
+    {
+      "screen": "Safehouse",
+      "viewport": "1920x1080",
+      "totalText": 43,
+      "under14": 0,
+      "under13": 0,
+      "minFont": 14,
+      "smallSamples": [],
+      "totalBtns": 13,
+      "smallBtns": 0,
+      "smallBtnSamples": [],
+      "deepBorderNodes": 0,
+      "diag": {
+        "drawCalls": 391,
+        "triangles": 176867,
+        "geometries": 138,
+        "textures": 166,
+        "quality": "standard",
+        "theme": "safehouse"
+      }
+    },
+    {
+      "screen": "Safehouse",
+      "viewport": "844x390",
+      "totalText": 37,
+      "under14": 16,
+      "under13": 0,
+      "minFont": 13,
+      "smallSamples": [
+        {
+          "txt": "Rite Parchment Desk",
+          "fs": 13
+        },
+        {
+          "txt": "Ahead (",
+          "fs": 13
+        },
+        {
+          "txt": "1 Wave",
+          "fs": 13
+        },
+        {
+          "txt": "):",
+          "fs": 13
+        },
+        {
+          "txt": "Rail-Hound",
+          "fs": 13
+        }
+      ],
+      "totalBtns": 13,
+      "smallBtns": 0,
+      "smallBtnSamples": [],
+      "deepBorderNodes": 0,
+      "diag": {
+        "drawCalls": 397,
+        "triangles": 176971,
+        "geometries": 138,
+        "textures": 166,
+        "quality": "standard",
+        "theme": "safehouse"
+      }
+    },
+    {
+      "screen": "Cutscene",
+      "viewport": "1920x1080",
+      "totalText": 6,
+      "under14": 0,
+      "under13": 0,
+      "minFont": 14,
+      "smallSamples": [],
+      "totalBtns": 3,
+      "smallBtns": 0,
+      "smallBtnSamples": [],
+      "deepBorderNodes": 0,
+      "diag": {
+        "drawCalls": 492,
+        "triangles": 211863,
+        "geometries": 183,
+        "textures": 190,
+        "quality": "standard",
+        "theme": "axiom"
+      }
+    },
+    {
+      "screen": "Cutscene",
+      "viewport": "844x390",
+      "totalText": 6,
+      "under14": 0,
+      "under13": 0,
+      "minFont": 14,
+      "smallSamples": [],
+      "totalBtns": 3,
+      "smallBtns": 0,
+      "smallBtnSamples": [],
+      "deepBorderNodes": 0,
+      "diag": {
+        "drawCalls": 493,
+        "triangles": 211875,
+        "geometries": 183,
+        "textures": 190,
+        "quality": "standard",
+        "theme": "axiom"
+      }
+    },
+    {
+      "screen": "BattleOTS",
+      "viewport": "1920x1080",
+      "totalText": 14,
+      "under14": 0,
+      "under13": 0,
+      "minFont": 14,
+      "smallSamples": [],
+      "totalBtns": 20,
+      "smallBtns": 0,
+      "smallBtnSamples": [],
+      "deepBorderNodes": 0,
+      "diag": {
+        "drawCalls": 509,
+        "triangles": 213043,
+        "geometries": 191,
+        "textures": 190,
+        "quality": "standard",
+        "theme": "axiom"
+      }
+    },
+    {
+      "screen": "BattleOTS",
+      "viewport": "844x390",
+      "totalText": 14,
+      "under14": 8,
+      "under13": 0,
+      "minFont": 13,
+      "smallSamples": [
+        {
+          "txt": "WEAK",
+          "fs": 13
+        },
+        {
+          "txt": "Rail-Hound",
+          "fs": 13
+        },
+        {
+          "txt": "Kaelen",
+          "fs": 13
+        },
+        {
+          "txt": "Sera",
+          "fs": 13
+        },
+        {
+          "txt": "Lyra",
+          "fs": 13
+        }
+      ],
+      "totalBtns": 18,
+      "smallBtns": 0,
+      "smallBtnSamples": [],
+      "deepBorderNodes": 0,
+      "diag": {
+        "drawCalls": 510,
+        "triangles": 213055,
+        "geometries": 191,
+        "textures": 190,
+        "quality": "standard",
+        "theme": "axiom"
+      }
+    }
+  ]
+}
