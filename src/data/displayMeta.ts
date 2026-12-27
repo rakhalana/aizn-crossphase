@@ -91,15 +91,15 @@ export const PLAIN_STAT_TUNING: Record<
   { label: string; plainSummary: string }
 > = {
   spd: {
-    label: 'Swift Stride',
+    label: 'Speed Focus',
     plainSummary: 'Acts noticeably earlier across every turn cycle.',
   },
   atk: {
-    label: 'Sharpened Output',
+    label: 'Attack Focus',
     plainSummary: 'Hits harder with every offensive strike this mission.',
   },
   eff_res: {
-    label: 'Steady Ward',
+    label: 'Resist Focus',
     plainSummary: 'Resists Stun, Slow, Seal, and Hex Burn far more reliably.',
   },
 };

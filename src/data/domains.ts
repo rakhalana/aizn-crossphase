@@ -23,8 +23,8 @@ export const DOMAIN_META: Record<
     weakTo: 'arcane',
   },
   phase: {
-    label: 'Phase',
-    shortLabel: 'PHS',
+    label: 'Flux',
+    shortLabel: 'FLX',
     color: PALETTE.domains.phase,
     darkColor: PALETTE.domains.phaseDark,
     tintColor: PALETTE.domains.phaseTint,

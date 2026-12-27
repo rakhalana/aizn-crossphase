@@ -75,7 +75,7 @@ const STATUS_LABELS: Record<ActiveStatus['kind'], string> = {
   taunt: 'Taunt',
   guard: 'Guard',
   cc_immunity: 'Steady',
-  channeling: 'Channeling',
+  channeling: 'Charging',
   staggered: 'Staggered',
 };
 

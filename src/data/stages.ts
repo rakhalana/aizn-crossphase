@@ -14,8 +14,8 @@ export const STAGES: StageDefinition[] = [
         statScale: 0.8,
       },
     ],
-    firstClearUnlockId: 'isolde',
-    firstClearShards: 30,
+    // D8: Isolde joins retroactively in Phase 6 once final 3D/2D assets ship.
+    firstClearShards: 50,
     repeatClearShards: 15,
   },
   {
@@ -176,7 +176,7 @@ export const STAGES: StageDefinition[] = [
   },
   {
     stageNumber: 8,
-    name: 'Crossphase Zero Sanctum',
+    name: 'Meridian Sanctum',
     subtitle: 'Apex Convergence',
     allocationPoints: 6,
     surgeMode: 'wave_intermission',

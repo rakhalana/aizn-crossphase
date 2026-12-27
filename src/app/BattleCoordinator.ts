@@ -607,9 +607,11 @@ export class BattleCoordinator {
             }
             scene.triggerCrossphaseFloorBridge();
             const title =
-              ev.reaction === 'phase_fracture' ? 'PHASE FRACTURE!' : 'RESONANT COLLAPSE!';
+              ev.reaction === 'phase_fracture'
+                ? 'CROSSPHASE: FRACTURE!'
+                : 'CROSSPHASE: COLLAPSE!';
             this.emitCallout(ev.targetId, title, 'reaction', 0, -18);
-            this.listeners.onLogEntry?.(`[CROSS-PHASE] ${title}`);
+            this.listeners.onLogEntry?.(`[CROSSPHASE] ${title}`);
             await this.wait(210);
           }
           break;

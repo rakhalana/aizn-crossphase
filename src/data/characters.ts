@@ -17,7 +17,7 @@ export const CHARACTER_LIST: CharacterDefinition[] = [
     passiveName: 'Ballistic Solution',
     passiveDescription: 'Deals +8% damage per Vector Lock stack on the target (up to +24%).',
     identity: 'Precision railgun finisher who stacks Vector Lock and deletes marked targets.',
-    strongAgainst: ['Phase units', 'Isolde Cinder', 'Dante Vesper'],
+    strongAgainst: ['Flux units', 'Isolde Cinder', 'Dante Vesper'],
     weakAgainst: ['Lyra Ashford (Arcane Barrier)', 'Malakor Veyne (Seal)'],
     accentColor: '#2D4668',
     stats: {
@@ -105,7 +105,7 @@ export const CHARACTER_LIST: CharacterDefinition[] = [
         energyGain: 20,
         atkMultiplier: 0.95,
         avPushbackPct: 8,
-        description: 'Deals 95% ATK Phase DMG to 1 enemy and pushes target AV back by 8%.',
+        description: 'Deals 95% ATK Flux DMG to 1 enemy and pushes target AV back by 8%.',
       },
       skill: {
         id: 'sera_skill',
@@ -121,7 +121,7 @@ export const CHARACTER_LIST: CharacterDefinition[] = [
           { kind: 'slow', duration: 2, stacks: 1, baseChance: 0.85 },
         ],
         description:
-          'Deals 120% ATK Phase DMG, applies 1 Vector Lock, Slow (85% base), and 20% AV Pushback.',
+          'Deals 120% ATK Flux DMG, applies 1 Vector Lock, Slow (85% base), and 20% AV Pushback.',
       },
       ultimate: {
         id: 'sera_ult',
@@ -134,7 +134,7 @@ export const CHARACTER_LIST: CharacterDefinition[] = [
         adjacentAvPushbackPct: 25,
         targetStatuses: [{ kind: 'stun', duration: 1, stacks: 1, baseChance: 0.9 }],
         description:
-          'Interrupts turn order for 140% ATK Phase DMG, Stuns target (90% base), and pushes adjacent enemies back 25% AV.',
+          'Interrupts turn order for 140% ATK Flux DMG, Stuns target (90% base), and pushes adjacent enemies back 25% AV.',
       },
     },
   },
@@ -154,7 +154,7 @@ export const CHARACTER_LIST: CharacterDefinition[] = [
     passiveDescription: 'Whenever Renji cleanses a debuff from an ally, that ally recovers 8% of Renji Max HP.',
     identity: 'Tempo accelerator who pulls allies forward on the timeline and cleanses control effects.',
     strongAgainst: ['Disruptors (Sera, Malakor)', 'Kinetic pressure'],
-    weakAgainst: ['Phase burst (Vespera)', 'Early Stun/Seal lock'],
+    weakAgainst: ['Flux burst (Vespera)', 'Early Stun/Seal lock'],
     accentColor: '#A66E7C',
     stats: {
       hp: 1160,
@@ -317,7 +317,7 @@ export const CHARACTER_LIST: CharacterDefinition[] = [
         atkMultiplier: 0.9,
         defMultiplier: 0.3,
         targetStatuses: [{ kind: 'vector_lock', duration: 2, stacks: 1, baseChance: 1 }],
-        description: 'Deals 90% ATK + 30% DEF Phase DMG to 1 enemy and applies 1 Vector Lock (2t).',
+        description: 'Deals 90% ATK + 30% DEF Flux DMG to 1 enemy and applies 1 Vector Lock (2t).',
       },
       skill: {
         id: 'noel_skill',
@@ -366,7 +366,7 @@ export const CHARACTER_LIST: CharacterDefinition[] = [
     passiveDescription: 'Shielded allies recover 4% of Lyra Max HP at the start of their turn.',
     identity: 'Defensive ritualist who shields the whole squad and brands attackers with Rite Sigil.',
     strongAgainst: ['Kaelen Vance (Kinetic Disadvantage)', 'AoE chip damage'],
-    weakAgainst: ['Mira / Vespera (Shield Shred & True DMG)', 'Sera Kuroda (Phase Advantage)'],
+    weakAgainst: ['Mira / Vespera (Shield Shred & True DMG)', 'Sera Kuroda (Flux Advantage)'],
     accentColor: '#DFC592',
     stats: {
       hp: 1340,
@@ -431,7 +431,7 @@ export const CHARACTER_LIST: CharacterDefinition[] = [
     passiveId: 'fluid_inscription',
     passiveName: 'Fluid Inscription',
     passiveDescription:
-      'Whenever an ally triggers a Cross-Phase Reaction, Dante recovers +8 Energy (once per turn).',
+      'Whenever an ally triggers a Crossphase Reaction, Dante recovers +8 Energy (once per turn).',
     identity: 'High-resistance support who cures CC, primes enemies with Sigils, and keeps team Energy high.',
     strongAgainst: ['Sera Kuroda', 'Malakor Veyne (high Effect RES + full Cleanse)'],
     weakAgainst: ['Kaelen / Mira (Kinetic Advantage burst)'],
@@ -456,7 +456,7 @@ export const CHARACTER_LIST: CharacterDefinition[] = [
         energyGain: 20,
         atkMultiplier: 0.95,
         healLowestAllyMaxHpPct: 0.08,
-        description: 'Deals 95% ATK Phase DMG to 1 enemy and heals the lowest-HP ally for 8% Max HP.',
+        description: 'Deals 95% ATK Flux DMG to 1 enemy and heals the lowest-HP ally for 8% Max HP.',
       },
       skill: {
         id: 'dante_skill',
@@ -482,7 +482,7 @@ export const CHARACTER_LIST: CharacterDefinition[] = [
         teamEnergyGain: 15,
         targetStatuses: [{ kind: 'rite_sigil', duration: 2, stacks: 1, baseChance: 1 }],
         description:
-          'Interrupts turn order to deal 105% ATK Phase DMG to all enemies, apply Rite Sigil (2t), and grant allies +15 Energy.',
+          'Interrupts turn order to deal 105% ATK Flux DMG to all enemies, apply Rite Sigil (2t), and grant allies +15 Energy.',
       },
     },
   },
@@ -503,7 +503,7 @@ export const CHARACTER_LIST: CharacterDefinition[] = [
       'Hitting 2 or more marked enemies in one action grants Isolde +15% Crit DMG for 2 turns.',
     identity: 'Explosive multi-target nuker who converts Rite Sigil and Vector Lock setups into team wipes.',
     strongAgainst: ['Kinetic teams', 'Low-sustain squads'],
-    weakAgainst: ['Sera Kuroda (Phase Advantage + Stun)', 'Noel Axis (AoE mitigation)', 'Malakor (Seal)'],
+    weakAgainst: ['Sera Kuroda (Flux Advantage + Stun)', 'Noel Axis (AoE mitigation)', 'Malakor (Seal)'],
     accentColor: '#8B2232',
     stats: {
       hp: 1010,
@@ -569,7 +569,7 @@ export const CHARACTER_LIST: CharacterDefinition[] = [
     passiveName: 'Tribunal Warrant',
     passiveDescription: 'Deals +20% damage against enemies with 80+ Energy or actively Channeling.',
     identity: 'Anti-Ultimate inquisitor who locks enemy Skills/Ultimates with Seal and strips buffs.',
-    strongAgainst: ['Phase units (Dante, Noel, Sera)', 'Ultimate-heavy Strikers'],
+    strongAgainst: ['Flux units (Dante, Noel, Sera)', 'Ultimate-heavy Strikers'],
     weakAgainst: ['Arcane Cleansers (Renji)', 'Lyra Ashford', 'High Effect RES'],
     accentColor: '#6E1D28',
     stats: {
@@ -666,7 +666,7 @@ export const CHARACTER_LIST: CharacterDefinition[] = [
         energyGain: 20,
         atkMultiplier: 0.95,
         targetStatuses: [{ kind: 'rite_sigil', duration: 2, stacks: 1, baseChance: 1 }],
-        description: 'Deals 95% ATK Phase DMG and applies Rite Sigil (2t).',
+        description: 'Deals 95% ATK Flux DMG and applies Rite Sigil (2t).',
       },
       skill: {
         id: 'vespera_skill',
@@ -680,7 +680,7 @@ export const CHARACTER_LIST: CharacterDefinition[] = [
         ignoreReflect: true,
         targetStatuses: [{ kind: 'hex_burn', duration: 2, stacks: 2, baseChance: 0.85 }],
         description:
-          'Deals 120% ATK Phase DMG (2x vs Shields, ignores Reflect) and inflicts 2 Hex Burn stacks (2t, 85% base).',
+          'Deals 120% ATK Flux DMG (2x vs Shields, ignores Reflect) and inflicts 2 Hex Burn stacks (2t, 85% base).',
       },
       ultimate: {
         id: 'vespera_ult',
@@ -693,7 +693,7 @@ export const CHARACTER_LIST: CharacterDefinition[] = [
         ignoreReflect: true,
         detonateHexBurn: true,
         description:
-          'Interrupts turn order for 150% ATK Phase DMG (ignores Reflect) and detonates all Hex Burn stacks for 100% remaining True DMG.',
+          'Interrupts turn order for 150% ATK Flux DMG (ignores Reflect) and detonates all Hex Burn stacks for 100% remaining True DMG.',
       },
     },
   },

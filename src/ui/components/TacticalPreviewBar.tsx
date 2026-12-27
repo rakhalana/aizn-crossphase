@@ -52,9 +52,9 @@ export function TacticalPreviewBar({
 
   const reactionLabel =
     primary?.triggersReaction === 'phase_fracture'
-      ? 'Phase Fracture'
+      ? 'Crossphase: Fracture'
       : primary?.triggersReaction === 'resonant_collapse'
-        ? 'Resonant Collapse'
+        ? 'Crossphase: Collapse'
         : null;
 
   return (

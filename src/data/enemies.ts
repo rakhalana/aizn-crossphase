@@ -6,14 +6,14 @@ export const ENEMY_LIST: EnemyDefinition[] = [
   // =========================================================================
   {
     id: 'enemy_rail_hound',
-    name: 'Axiom Rail-Hound',
+    name: 'Hijacked Rail-Hound',
     title: 'Autonomous Interceptor Drone',
     combatantKind: 'regular_enemy',
     faction: 'axiom',
     domain: 'kinetic',
     role: 'striker',
     identity: 'Fast glass-cannon quadruped drone applying Vector Lock under pressure.',
-    strongAgainst: ['Phase units', 'Unshielded backlines'],
+    strongAgainst: ['Flux units', 'Unshielded backlines'],
     weakAgainst: ['Arcane Wardens (Lyra)', 'Burst finishers'],
     accentColor: '#2F8F83',
     stats: {
@@ -93,7 +93,7 @@ export const ENEMY_LIST: EnemyDefinition[] = [
         energyGain: 20,
         atkMultiplier: 0.9,
         avPushbackPct: 10,
-        description: 'Deals 90% ATK Phase DMG and pushes target AV back 10%.',
+        description: 'Deals 90% ATK Flux DMG and pushes target AV back 10%.',
       },
       skill: {
         id: 'enforcer_skill',
@@ -108,7 +108,7 @@ export const ENEMY_LIST: EnemyDefinition[] = [
           { kind: 'slow', duration: 2, stacks: 1, baseChance: 0.8 },
           { kind: 'vector_lock', duration: 2, stacks: 1, baseChance: 1 },
         ],
-        description: 'Deals 115% ATK Phase DMG, applies Slow (80% base), 1 Vector Lock, and 15% Pushback.',
+        description: 'Deals 115% ATK Flux DMG, applies Slow (80% base), 1 Vector Lock, and 15% Pushback.',
       },
       ultimate: {
         id: 'enforcer_ult',
@@ -120,7 +120,7 @@ export const ENEMY_LIST: EnemyDefinition[] = [
         atkMultiplier: 1.35,
         adjacentAtkMultiplier: 0.95,
         avPushbackPct: 20,
-        description: 'Deals 135% ATK Phase DMG (95% adjacent) and pushes primary target back 20% AV.',
+        description: 'Deals 135% ATK Flux DMG (95% adjacent) and pushes primary target back 20% AV.',
       },
     },
   },
@@ -156,7 +156,7 @@ export const ENEMY_LIST: EnemyDefinition[] = [
         energyGain: 20,
         atkMultiplier: 0.85,
         defMultiplier: 0.25,
-        description: 'Deals 85% ATK + 25% DEF Phase DMG.',
+        description: 'Deals 85% ATK + 25% DEF Flux DMG.',
       },
       skill: {
         id: 'pylon_skill',
@@ -195,7 +195,7 @@ export const ENEMY_LIST: EnemyDefinition[] = [
     role: 'tactician',
     identity: 'Force-multiplier cultist that advances allies and primes Rite Sigils for enemy combos.',
     strongAgainst: ['Kinetic frontlines'],
-    weakAgainst: ['Phase units (Sera, Vespera)', 'Priority sniping'],
+    weakAgainst: ['Flux units (Sera, Vespera)', 'Priority sniping'],
     accentColor: '#7A1F2B',
     stats: {
       hp: 860,
@@ -255,7 +255,7 @@ export const ENEMY_LIST: EnemyDefinition[] = [
     role: 'warden',
     identity: 'Sustains Bosses and Elites with single-target Barriers and debuff Cleanse.',
     strongAgainst: ['DoT pressure', 'Kinetic chip damage'],
-    weakAgainst: ['Phase Disruptors (Sera)', 'Seal', 'Breakers'],
+    weakAgainst: ['Flux Disruptors (Sera)', 'Seal', 'Breakers'],
     accentColor: '#B08A4A',
     stats: {
       hp: 1080,
@@ -336,7 +336,7 @@ export const ENEMY_LIST: EnemyDefinition[] = [
         energyGain: 20,
         atkMultiplier: 0.9,
         targetStatuses: [{ kind: 'hex_burn', duration: 2, stacks: 1, baseChance: 0.75 }],
-        description: 'Deals 90% ATK Phase DMG and applies 1 Hex Burn stack (2t, 75% base).',
+        description: 'Deals 90% ATK Flux DMG and applies 1 Hex Burn stack (2t, 75% base).',
       },
       skill: {
         id: 'husk_skill',
@@ -350,7 +350,7 @@ export const ENEMY_LIST: EnemyDefinition[] = [
         targetStatuses: [{ kind: 'hex_burn', duration: 2, stacks: 1, baseChance: 0.85 }],
         selfStatuses: [{ kind: 'reflect', duration: 1, stacks: 1, baseChance: 1, value: 0.25 }],
         description:
-          'Deals 115% ATK Phase DMG (2x vs Shields), applies 1 Hex Burn, and gains 25% Reflect (1t).',
+          'Deals 115% ATK Flux DMG (2x vs Shields), applies 1 Hex Burn, and gains 25% Reflect (1t).',
       },
       ultimate: {
         id: 'husk_ult',
@@ -361,7 +361,7 @@ export const ENEMY_LIST: EnemyDefinition[] = [
         energyGain: 0,
         atkMultiplier: 1.45,
         detonateHexBurn: true,
-        description: 'Deals 145% ATK Phase DMG and detonates active Hex Burn stacks.',
+        description: 'Deals 145% ATK Flux DMG and detonates active Hex Burn stacks.',
       },
     },
   },
@@ -447,14 +447,14 @@ export const ENEMY_LIST: EnemyDefinition[] = [
   },
   {
     id: 'elite_choir_executioner',
-    name: 'Orthogonal Executioner',
+    name: 'Choir Executioner',
     title: 'Dual-Discipline Vanguard',
     combatantKind: 'elite',
     faction: 'axiom',
     domain: 'kinetic',
     role: 'striker',
-    identity: 'Pairs with the High Cantor to detonate Phase Fracture against Rite-marked allies.',
-    strongAgainst: ['Marked targets', 'Phase units'],
+    identity: 'Pairs with the High Cantor to detonate Crossphase: Fracture against Rite-marked allies.',
+    strongAgainst: ['Marked targets', 'Flux units'],
     weakAgainst: ['Cleanse before impact', 'Taunt (Noel)', 'Seal (Malakor)'],
     accentColor: '#2F8F83',
     stats: {
@@ -488,7 +488,7 @@ export const ENEMY_LIST: EnemyDefinition[] = [
         atkMultiplier: 1.5,
         targetStatuses: [{ kind: 'vector_lock', duration: 2, stacks: 1, baseChance: 1 }],
         description:
-          'Deals 150% ATK Kinetic DMG and applies 1 Vector Lock. Detonates Phase Fracture on Rite Sigil.',
+          'Deals 150% ATK Kinetic DMG and applies 1 Vector Lock. Detonates Crossphase: Fracture on Rite Sigil.',
       },
       ultimate: {
         id: 'exec_ult',
@@ -505,15 +505,15 @@ export const ENEMY_LIST: EnemyDefinition[] = [
   },
   {
     id: 'elite_choir_cantor',
-    name: 'Orthogonal High Cantor',
+    name: 'Choir High Cantor',
     title: 'Dual-Discipline Choir Weaver',
     combatantKind: 'elite',
     faction: 'rite',
     domain: 'arcane',
     role: 'striker',
-    identity: 'Paints the player squad with AoE Rite Sigil to prime the Executioner for Phase Fracture.',
+    identity: 'Paints the player squad with AoE Rite Sigil to prime the Executioner for Crossphase: Fracture.',
     strongAgainst: ['Kinetic units', 'Unprotected squads'],
-    weakAgainst: ['Phase Disruptors (Sera)', 'Cleanse (Dante, Renji)'],
+    weakAgainst: ['Flux Disruptors (Sera)', 'Cleanse (Dante, Renji)'],
     accentColor: '#8B2232',
     stats: {
       hp: 2200,
@@ -567,15 +567,15 @@ export const ENEMY_LIST: EnemyDefinition[] = [
   // =========================================================================
   {
     id: 'boss_malakor_tribunal',
-    name: 'Adjudicator Malakor',
+    name: 'Malakor Veyne, High Adjudicator',
     title: 'Tribunal Stance Boss (Stage 3)',
     combatantKind: 'boss',
     faction: 'rite',
     domain: 'kinetic',
     role: 'disruptor',
     identity:
-      'Channels Grand Edict of Silence every 3rd turn. Break his Channel with Hard CC (Stun/Seal) before release.',
-    strongAgainst: ['Uninterrupted teams', 'Phase units'],
+      'Charges Grand Edict of Silence every 3rd turn. Break his charge with Hard CC (Stun/Seal) before release.',
+    strongAgainst: ['Uninterrupted teams', 'Flux units'],
     weakAgainst: ['Sera Stun Ultimate Interrupt', 'Cleanse (Dante, Renji)'],
     accentColor: '#B08A4A',
     scriptedChannelFirstTurn: 2,
@@ -687,7 +687,7 @@ export const ENEMY_LIST: EnemyDefinition[] = [
         atkMultiplier: 1.05,
         adjacentAtkMultiplier: 0.75,
         targetStatuses: [{ kind: 'vector_lock', duration: 2, stacks: 1, baseChance: 1 }],
-        description: 'Deals 105% ATK Phase DMG (75% adjacent) and applies 1 Vector Lock.',
+        description: 'Deals 105% ATK Flux DMG (75% adjacent) and applies 1 Vector Lock.',
       },
       skill: {
         id: 'colossus_channel',
@@ -710,7 +710,7 @@ export const ENEMY_LIST: EnemyDefinition[] = [
             scope: 'all_enemies',
             atkMultiplier: 1.7,
             avPushbackPct: 15,
-            description: 'Deals 170% ATK Phase DMG to all enemies and pushes AV back 15%.',
+            description: 'Deals 170% ATK Flux DMG to all enemies and pushes AV back 15%.',
           },
         },
       },
@@ -723,7 +723,7 @@ export const ENEMY_LIST: EnemyDefinition[] = [
         energyGain: 0,
         atkMultiplier: 1.45,
         targetStatuses: [{ kind: 'slow', duration: 2, stacks: 1, baseChance: 0.75 }],
-        description: 'Deals 145% ATK Phase DMG to all enemies and inflicts Slow (75% base).',
+        description: 'Deals 145% ATK Flux DMG to all enemies and inflicts Slow (75% base).',
       },
     },
   },
@@ -736,14 +736,14 @@ export const ENEMY_LIST: EnemyDefinition[] = [
     domain: 'arcane',
     role: 'striker',
     identity:
-      'Two-phase Apex Boss tethered to Axiom & Rite Relays. Below 50% HP shifts to Phase Domain and channels Total Convergence.',
+      'Two-phase Apex Boss tethered to Axiom & Rite Relays. Below 50% HP shifts to Flux Domain and charges Total Convergence.',
     strongAgainst: ['Ignoring flanking Relays', 'Single-faction attrition'],
-    weakAgainst: ['Destroying Relays (+2 SP & 500 backlash)', 'Cross-Phase Reaction Channel Break'],
+    weakAgainst: ['Destroying Relays (+2 SP & 500 backlash)', 'Crossphase Reaction Charge Break'],
     accentColor: '#B08A4A',
     passiveId: 'archon_meridian_core',
     passiveName: 'Dual Relay Tether & Zero-Meridian Shift',
     passiveDescription:
-      'Each living Relay reduces damage taken by 25%. Below 50% HP shifts to Phase Domain, cleanses debuffs, and Channels Total Convergence.',
+      'Each living Relay reduces damage taken by 25%. Below 50% HP shifts to Flux Domain, cleanses debuffs, and charges Total Convergence.',
     scriptedChannelFirstTurn: 3,
     scriptedChannelEveryNTurns: 3,
     stats: {
@@ -868,7 +868,7 @@ export const ENEMY_LIST: EnemyDefinition[] = [
       },
       skill: {
         id: 'relay_axiom_skill',
-        name: 'Phase Feed',
+        name: 'Flux Feed',
         kind: 'skill',
         scope: 'single_enemy',
         spDelta: -1,
@@ -900,7 +900,7 @@ export const ENEMY_LIST: EnemyDefinition[] = [
     role: 'tactician',
     identity: 'Reduces damage taken by the Archon by 25%. Destroying it deals 500 True DMG backlash and grants +2 SP.',
     strongAgainst: ['Unchecked attrition'],
-    weakAgainst: ['Phase focus fire'],
+    weakAgainst: ['Flux focus fire'],
     accentColor: '#7A1F2B',
     passiveId: 'relay_backlash',
     passiveName: 'Tether Backlash',

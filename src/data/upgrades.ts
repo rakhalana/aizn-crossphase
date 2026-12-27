@@ -12,9 +12,9 @@ export const STAT_TUNING_OPTIONS: Record<
   StatTuningChoice,
   { label: string; description: string }
 > = {
-  spd: { label: 'Velocity Calibration', description: '+14 SPD for this battle.' },
-  atk: { label: 'Output Overdrive', description: '+20% ATK for this battle.' },
-  eff_res: { label: 'Phase Firewall', description: '+30% Effect RES for this battle.' },
+  spd: { label: 'Speed Focus', description: '+14 SPD for this battle.' },
+  atk: { label: 'Attack Focus', description: '+20% ATK for this battle.' },
+  eff_res: { label: 'Resist Focus', description: '+30% Effect RES for this battle.' },
 };
 
 export const CHARACTER_UPGRADE_TREES: Record<string, CharacterUpgradeTree> = {
@@ -245,7 +245,7 @@ export const SURGE_CARDS: SurgeCardDefinition[] = [
     id: 'crossphase_resonance',
     name: 'Crossphase Resonance',
     tag: 'Synergy',
-    description: '+35% bonus damage on Phase Fracture and Resonant Collapse reactions.',
+    description: '+35% bonus damage on Crossphase Fracture and Collapse reactions.',
   },
   {
     id: 'emergency_conduit',
