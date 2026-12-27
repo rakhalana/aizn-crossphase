@@ -1,130 +1,135 @@
-# Traceability Matrix (`REQ-*` -> Verifikasi -> Bukti)
+# Traceability Matrix (`REQ-*` -> Verifikasi -> Bukti -> Status Nyata)
 
-Matriks ini memetakan **1-ke-1 seluruh 59 requirement** pada [03-requirements.md](./03-requirements.md) terhadap data baseline [00-baseline.md](./00-baseline.md), alat uji, jalur bukti, dan status terkini pasca **Tahap 4 (*Vertical Slice Stage 1*, siap GATE B)**.
+Matriks ini memetakan **59 requirement** pada [03-requirements.md](./03-requirements.md) beserta **Status Nyata Produk** setelah audit putaran 1-2 dan penguncian Fase 0.
 
-**Legenda Status:**
-- `PASS_GATE_B`: Terverifikasi lulus pada implementasi nyata Vertical Slice Stage 1 di Chromium (`1920x1080` & `844x390`), build, dan lint (siap GATE B).
-- `PASS_GATE_A`: Terverifikasi lulus pada aset Stage 1 melalui `npm run validate:models` dan `/dev/model-lab`.
-- `PARTIAL_SLICE`: Berfungsi dan terukur di Tahap 4, tetapi masih memiliki target optimasi atau cakupan Stage 2-8 yang dijadwalkan di Tahap 5/6.
+**Legenda Status Teknis (Gate Lama):**
+- `PASS_GATE_B`: Lulus pemeriksaan teknis Vertical Slice Stage 1 di Chromium (`1920x1080` & `844x390`), build, dan lint.
+- `PASS_GATE_A`: Lulus pemeriksaan teknis aset Stage 1 melalui `npm run validate:models` dan `/dev/model-lab`.
+- `PARTIAL_SLICE`: Berfungsi di Stage 1, tetapi melanggar target optimasi atau belum mencakup Stage 2-8.
+
+**Legenda Status Nyata Produk (Kolom Wajib Fase 0+):**
+- `placeholder`: Aset/fitur belum punya model, animasi, atau implementasi produksi (disembunyikan lewat `src/config/contentGate.ts`).
+- `greybox`: Berfungsi secara teknis, tetapi visual, animasi, audio, atau UX belum mencapai target rilis (*HSR-lite* / keypaint) dan dijadwalkan di Fase 1-4.
+- `final`: Siap rilis dan telah lulus seluruh gate baru (**G-Visual**, **G-Playtest**, **G-Perf**, **G-Content**).
 
 ---
 
 ## 1. Model 3D & Pipeline (`REQ-MDL-001` .. `014`)
 
-| REQ ID | Kondisi Baseline (Tahap 0) | Tahap Target | Alat / Metode Verifikasi | Jalur Bukti | Status Kini |
-| :--- | :--- | :---: | :--- | :--- | :---: |
-| `REQ-MDL-001` | `manifest.json` kosong | Tahap 3 / 4 | `npm run validate:models` (`6/6` `.vrm`/`.glb`) + muat nyata di `ArenaScene` | [05-vertical-slice-report.md](./05-vertical-slice-report.md) | `PASS_GATE_B` |
-| `REQ-MDL-002` | `100%` hero memakai `StylizedActorBuilder` | GATE A / 4 | `AnimeActorUnit.ts` menyembunyikan fallback untuk 6 model Stage 1 | [01-title-1920x1080.png](./vertical-slice/01-title-1920x1080.png) | `PASS_GATE_B` |
-| `REQ-MDL-003` | Batas lama `6500` | Tahap 3 / 4 / 6 | `validate-model.mjs` (`6/6 <= cap`); profiling FPS perangkat nyata di Tahap 6 | [model-acceptance-report.md](./model-acceptance-report.md) | `PASS_GATE_A` |
-| `REQ-MDL-004` | Nol rig humanoid VRM | Tahap 3 / 4 | `5/5` humanoid VRM aktif di `Title`, `Safehouse`, `Cutscene`, `Battle`, `Codex` | [05-vertical-slice-report.md](./05-vertical-slice-report.md) | `PASS_GATE_B` |
-| `REQ-MDL-005` | `0` ekspresi VRM | Tahap 3 / 4 | `14/14` ekspresi & lip-sync aktif via `AnimeActorUnit.ts` | [04-cutscene-1920x1080.png](./vertical-slice/04-cutscene-1920x1080.png) | `PASS_GATE_B` |
-| `REQ-MDL-006` | `0` SpringBone aktif | Tahap 3 / 4 | `vrm.update(dt)` aktif setiap frame (`10-17` chains) | [05-vertical-slice-report.md](./05-vertical-slice-report.md) | `PASS_GATE_B` |
-| `REQ-MDL-007` | Tidak ada tekstur hero VRM | Tahap 3 / 4 | `validate-model.mjs` (`3-7` mat, `<= 1024px`) + render WebGL | [07-codex-1920x1080.png](./vertical-slice/07-codex-1920x1080.png) | `PASS_GATE_B` |
-| `REQ-MDL-008` | Tidak ada `_SMOOTH_NORMAL` | Tahap 3 / 4 | Dibaca langsung oleh `createAnimeOutlineMaterialV3` | [AnimeToonMaterial.ts](../../src/scene/AnimeToonMaterial.ts) | `PASS_GATE_B` |
-| `REQ-MDL-009` | Tidak ada mask `COLOR_0.a` | Tahap 3 / 4 | Dibaca sebagai `outlineMask = color.a` di shader outline | [AnimeToonMaterial.ts](../../src/scene/AnimeToonMaterial.ts) | `PASS_GATE_B` |
-| `REQ-MDL-010` | `LICENSES.md` belum ada | Tahap 3 | `6/6` entri CC0/Original terverifikasi | [LICENSES.md](../../public/assets/models/LICENSES.md) | `PASS_GATE_A` |
-| `REQ-MDL-011` | Substring ad-hoc di loader | Tahap 3 / 4 | `classifyMaterialName` memetakan semua prefiks `Face/Eye/Brow/Hair/Body_Cloth/Acc_Metal/Glass/Crystal` | [ModelAssetLoader.ts](../../src/scene/ModelAssetLoader.ts) | `PASS_GATE_B` |
-| `REQ-MDL-012` | Senjata primitif terpisah | Tahap 3 / 4 | Senjata 3D terpasang pada 6 unit Stage 1 di `Title` & `Battle` | [01-title-1920x1080.png](./vertical-slice/01-title-1920x1080.png) | `PASS_GATE_B` |
-| `REQ-MDL-013` | Belum ada `.vrm` | Tahap 3 | `0.23 - 2.13 MB <= cap` | [model-acceptance-report.md](./model-acceptance-report.md) | `PASS_GATE_A` |
-| `REQ-MDL-014` | `0` hero diterima | GATE A / 4 | `6/6` model Stage 1 lulus dan aktif di build Stage 1 | [05-vertical-slice-report.md](./05-vertical-slice-report.md) | `PASS_GATE_B` |
+| REQ ID | Kondisi Baseline (Tahap 0) | Tahap Target | Alat / Metode Verifikasi | Jalur Bukti | Status Teknis | Status Nyata |
+| :--- | :--- | :---: | :--- | :--- | :---: | :---: |
+| `REQ-MDL-001` | `manifest.json` kosong | Fase 4-7 | `npm run validate:models` (`6/6` Stage 1; 6 hero + 13 musuh belum ada) | [05-vertical-slice-report.md](./05-vertical-slice-report.md) | `PASS_GATE_B` | `greybox` |
+| `REQ-MDL-002` | `100%` hero memakai `StylizedActorBuilder` | Fase 0 / 4 | `contentGate.ts` menyembunyikan 6 hero placeholder; 4 starter masih base sample recolor | [contentGate.ts](../../src/config/contentGate.ts) | `PASS_GATE_B` | `greybox` |
+| `REQ-MDL-003` | Batas lama `6500` | Fase 4 | `validate-model.mjs` (`6/6 <= cap`); profil FPS perangkat nyata di Fase 4 | [model-acceptance-report.md](./model-acceptance-report.md) | `PASS_GATE_A` | `greybox` |
+| `REQ-MDL-004` | Nol rig humanoid VRM | Fase 4 | Rig humanoid aktif, tetapi gerak masih `sin()` prosedural & A-pose (animasi keyframe di Fase 4) | [AnimeActorUnit.ts](../../src/scene/AnimeActorUnit.ts) | `PASS_GATE_B` | `greybox` |
+| `REQ-MDL-005` | `0` ekspresi VRM | Fase 4 | `14/14` ekspresi & lip-sync aktif, tetapi kamera cutscene terlalu jauh (close-up di Fase 4) | [04-cutscene-1920x1080.png](./vertical-slice/04-cutscene-1920x1080.png) | `PASS_GATE_B` | `greybox` |
+| `REQ-MDL-006` | `0` SpringBone aktif | Fase 4 | `vrm.update(dt)` aktif setiap frame (`10-17` chains) | [05-vertical-slice-report.md](./05-vertical-slice-report.md) | `PASS_GATE_B` | `greybox` |
+| `REQ-MDL-007` | Tidak ada tekstur hero VRM | Fase 4 | Tekstur masih recolor base sample (kostum 3 lapis painted di Fase 4) | [07-codex-1920x1080.png](./vertical-slice/07-codex-1920x1080.png) | `PASS_GATE_B` | `greybox` |
+| `REQ-MDL-008` | Tidak ada `_SMOOTH_NORMAL` | Fase 4 | Dibaca oleh `createAnimeOutlineMaterialV3`; masih ada artefak outline di Dante | [AnimeToonMaterial.ts](../../src/scene/AnimeToonMaterial.ts) | `PASS_GATE_B` | `greybox` |
+| `REQ-MDL-009` | Tidak ada mask `COLOR_0.a` | Fase 4 | Dibaca sebagai `outlineMask = color.a` di shader outline | [AnimeToonMaterial.ts](../../src/scene/AnimeToonMaterial.ts) | `PASS_GATE_B` | `greybox` |
+| `REQ-MDL-010` | `LICENSES.md` belum ada | Fase 0 / 3-7 | `6/6` entri CC0/Original terverifikasi; diperluas untuk aset 2D/audio/3D baru | [LICENSES.md](../../public/assets/models/LICENSES.md) | `PASS_GATE_A` | `final` |
+| `REQ-MDL-011` | Substring ad-hoc di loader | Fase 4 | `classifyMaterialName` memetakan semua prefiks material | [ModelAssetLoader.ts](../../src/scene/ModelAssetLoader.ts) | `PASS_GATE_B` | `final` |
+| `REQ-MDL-012` | Senjata primitif terpisah | Fase 4 | Senjata terpasang, tetapi bentuk masih primitif & tongkat Lyra clipping di Safehouse | [03-safehouse-844x390.png](./vertical-slice/03-safehouse-844x390.png) | `PASS_GATE_B` | `greybox` |
+| `REQ-MDL-013` | Belum ada `.vrm` | Fase 4 | `0.23 - 3.1 MB <= cap`; kompresi & layar loading di Fase 2/4 | [model-acceptance-report.md](./model-acceptance-report.md) | `PASS_GATE_A` | `greybox` |
+| `REQ-MDL-014` | `0` hero diterima | Fase 4-7 | 4 starter masuk overhaul Fase 4; 6 hero sisanya `placeholder` (disembunyikan) | [contentGate.ts](../../src/config/contentGate.ts) | `PASS_GATE_B` | `greybox` |
 
 ---
 
 ## 2. Identitas Karakter (`REQ-CHR-001` .. `006`)
 
-| REQ ID | Kondisi Baseline (Tahap 0) | Tahap Target | Alat / Metode Verifikasi | Jalur Bukti | Status Kini |
-| :--- | :--- | :---: | :--- | :--- | :---: |
-| `REQ-CHR-001` | Primitif silinder serupa | Tahap 1B / 3 / 4 | 4 starter berbeda siluet jelas di `Title`, `Safehouse`, `Battle` | [01-title-1920x1080.png](./vertical-slice/01-title-1920x1080.png) | `PASS_GATE_B` |
-| `REQ-CHR-002` | Nilai gelap seragam | Tahap 1B / 3 / 4 | Hierarki nilai wajah-kerah-mantel terverifikasi di render nyata | [03-safehouse-1920x1080.png](./vertical-slice/03-safehouse-1920x1080.png) | `PASS_GATE_B` |
-| `REQ-CHR-003` | Warna Tailwind tumpang tindih | Tahap 1 / 4 | `node scripts/palette-lint.mjs --scan-src` (`45/45 >= 15.0`, `0` pelanggaran) | [05-vertical-slice-report.md](./05-vertical-slice-report.md) | `PASS_GATE_B` |
-| `REQ-CHR-004` | Tanpa motif faksi lawan | Tahap 3 / 4 / 5 | Motif `LCP-02` terpasang pada 4 starter Stage 1 (6 hero lanjut Tahap 5) | [07-codex-1920x1080.png](./vertical-slice/07-codex-1920x1080.png) | `PASS_GATE_B` |
-| `REQ-CHR-005` | Tinggi seragam + bug `"Dr."` | Tahap 3 / 4 | Tinggi VRM proporsional + `getShortName('renji') === 'Renji'` di `Codex` & `Prep` | [displayMeta.ts](../../src/data/displayMeta.ts) | `PASS_GATE_B` |
-| `REQ-CHR-006` | `AvatarRenderer` boneka primitif | Tahap 4 | Offscreen 3D bust photography berbasis `headBone` aktif di semua kartu & ribbon | [05-battle-ots-1920x1080.png](./vertical-slice/05-battle-ots-1920x1080.png) | `PASS_GATE_B` |
+| REQ ID | Kondisi Baseline (Tahap 0) | Tahap Target | Alat / Metode Verifikasi | Jalur Bukti | Status Teknis | Status Nyata |
+| :--- | :--- | :---: | :--- | :--- | :---: | :---: |
+| `REQ-CHR-001` | Primitif silinder serupa | Fase 4 | 4 starter masih memakai pakaian base sample VRoid (termasuk seragam sekolah Sera) | [01-title-1920x1080.png](./vertical-slice/01-title-1920x1080.png) | `PASS_GATE_B` | `greybox` |
+| `REQ-CHR-002` | Nilai gelap seragam | Fase 4 | Kulit terlalu terang/rata dan highlight rambut kurang terbaca di jarak battle | [05-battle-ots-1920x1080.png](./vertical-slice/05-battle-ots-1920x1080.png) | `PASS_GATE_B` | `greybox` |
+| `REQ-CHR-003` | Warna Tailwind tumpang tindih | Fase 0+ | `node scripts/palette-lint.mjs --scan-src` (`0` pelanggaran) | [05-vertical-slice-report.md](./05-vertical-slice-report.md) | `PASS_GATE_B` | `final` |
+| `REQ-CHR-004` | Tanpa motif faksi lawan | Fase 4-7 | Motif `LCP-02` ada di 4 starter; 6 hero lain `placeholder` | [07-codex-1920x1080.png](./vertical-slice/07-codex-1920x1080.png) | `PASS_GATE_B` | `greybox` |
+| `REQ-CHR-005` | Tinggi seragam + bug `"Dr."` | Fase 0 / 4 | `getShortName` bersih; penamaan seragam dikunci di `docs/GLOSSARY.md` | [GLOSSARY.md](../GLOSSARY.md) | `PASS_GATE_B` | `final` |
+| `REQ-CHR-006` | `AvatarRenderer` boneka primitif | Fase 3 | Crop render 3D musuh tidak terbaca di 844x390; diganti bust 2D & ikon 2D di Fase 3 | [05-battle-ots-844x390.png](./vertical-slice/05-battle-ots-844x390.png) | `PASS_GATE_B` | `greybox` |
 
 ---
 
 ## 3. Rendering, Dunia 3D, & VFX (`REQ-REND-001` .. `007`)
 
-| REQ ID | Kondisi Baseline (Tahap 0) | Tahap Target | Alat / Metode Verifikasi | Jalur Bukti | Status Kini |
-| :--- | :--- | :---: | :--- | :--- | :---: |
-| `REQ-REND-001` | Arah cahaya di-hardcode | Tahap 4 | `syncSharedSceneLight` menyinkronkan 1 `DirectionalLight` + `HemisphereLight` | [AnimeToonMaterial.ts](../../src/scene/AnimeToonMaterial.ts) | `PASS_GATE_B` |
-| `REQ-REND-002` | `faceNormalBias` statis; nol *Angel Ring* | Tahap 4 | `uHeadForward`/`uHeadUp` per-frame + band *Angel Ring* rambut di shader v3 | [03b-safehouse-rite-corner-1920x1080.png](./vertical-slice/03b-safehouse-rite-corner-1920x1080.png) | `PASS_GATE_B` |
-| `REQ-REND-003` | `ModelAssetLoader` lewati `SkinnedMesh` | Tahap 4 | Outline `SkinnedMesh` terikat `skeleton` + `bindMatrix` & kompensasi clip-space | [ModelAssetLoader.ts](../../src/scene/ModelAssetLoader.ts) | `PASS_GATE_B` |
-| `REQ-REND-004` | Bayangan gelap polos | Tahap 4 | `PCFSoftShadowMap` (`Standard`) + contact shadow bertint faksi (`Low`) | [04-cutscene-1920x1080.png](./vertical-slice/04-cutscene-1920x1080.png) | `PASS_GATE_B` |
-| `REQ-REND-005` | Tanpa post-processing selektif | Tahap 4 | `EffectComposer` + `UnrealBloomPass` (`threshold 1.08`, `strength 0.24`) hanya di `Standard`, dilewati di `Low` | [ArenaScene.ts](../../src/scene/ArenaScene.ts) | `PASS_GATE_B` |
-| `REQ-REND-006` | Pelat gelap + 4 torus aditif | Tahap 4 / 5 | 3 dunia berpijak 3 lapis (`C0`, `C0b`, `C1` + Cinder Canal & Pylon 3); `C2-C8` di Tahap 5 | [05-battle-ots-1920x1080.png](./vertical-slice/05-battle-ots-1920x1080.png) | `PASS_GATE_B` |
-| `REQ-REND-007` | `wireframe: true` di `AnimeActorUnit.ts` | Tahap 4 | Grep `wireframe: true` = `0`; diganti Fresnel cellular arc shield & VFX Dua Dialek | [AnimeActorUnit.ts](../../src/scene/AnimeActorUnit.ts) | `PASS_GATE_B` |
+| REQ ID | Kondisi Baseline (Tahap 0) | Tahap Target | Alat / Metode Verifikasi | Jalur Bukti | Status Teknis | Status Nyata |
+| :--- | :--- | :---: | :--- | :--- | :---: | :---: |
+| `REQ-REND-001` | Arah cahaya di-hardcode | Fase 4 | `syncSharedSceneLight` aktif; perlu penyetelan lighting & color grading per lokasi | [AnimeToonMaterial.ts](../../src/scene/AnimeToonMaterial.ts) | `PASS_GATE_B` | `greybox` |
+| `REQ-REND-002` | `faceNormalBias` statis; nol *Angel Ring* | Fase 4 | Shader aktif, tetapi skin ramp & *Angel Ring* perlu tuning ulang agar terbaca di battle | [03b-safehouse-rite-corner-1920x1080.png](./vertical-slice/03b-safehouse-rite-corner-1920x1080.png) | `PASS_GATE_B` | `greybox` |
+| `REQ-REND-003` | `ModelAssetLoader` lewati `SkinnedMesh` | Fase 4 | Outline `SkinnedMesh` aktif; perlu pembersihan artefak warna di Dante | [ModelAssetLoader.ts](../../src/scene/ModelAssetLoader.ts) | `PASS_GATE_B` | `greybox` |
+| `REQ-REND-004` | Bayangan gelap polos | Fase 4 | `PCFSoftShadowMap` (`Standard`) + contact shadow (`Low`) | [04-cutscene-1920x1080.png](./vertical-slice/04-cutscene-1920x1080.png) | `PASS_GATE_B` | `greybox` |
+| `REQ-REND-005` | Tanpa post-processing selektif | Fase 4 | `UnrealBloomPass` aktif; color grading keypaint & preset 3-tier di Fase 4 | [ArenaScene.ts](../../src/scene/ArenaScene.ts) | `PASS_GATE_B` | `greybox` |
+| `REQ-REND-006` | Pelat gelap + 4 torus aditif | Fase 4-7 | `C1`/`C0`/`C0b` masih greybox tanpa tekstur; `C2-C8` `placeholder` (tersembunyi) | [05-battle-ots-1920x1080.png](./vertical-slice/05-battle-ots-1920x1080.png) | `PASS_GATE_B` | `greybox` |
+| `REQ-REND-007` | `wireframe: true` di `AnimeActorUnit.ts` | Fase 4 | `wireframe: true` = `0`; VFX 12 skill + Stagger + Crossphase diperluas di Fase 4 | [VfxManager.ts](../../src/scene/VfxManager.ts) | `PASS_GATE_B` | `greybox` |
 
 ---
 
 ## 4. Kamera Pertempuran (`REQ-CAM-001` .. `004`)
 
-| REQ ID | Kondisi Baseline (Tahap 0) | Tahap Target | Alat / Metode Verifikasi | Jalur Bukti | Status Kini |
-| :--- | :--- | :---: | :--- | :--- | :---: |
-| `REQ-CAM-001` | Oklusi `36.8% - 101.5%` | Tahap 4 | Proyeksi 4 slot: **`10.18% - 10.52%`** (`1080p`), **`8.37% - 9.82%`** (`844x390`) | [audit-results.json](./vertical-slice/audit-results.json) | `PASS_GATE_B` |
-| `REQ-CAM-002` | Tanpa dither fade koridor | Tahap 4 | Bayer 4x4 `uCameraDither` aktif di toon & outline shader + `updateCorridorDither()` | [ArenaScene.ts](../../src/scene/ArenaScene.ts) | `PASS_GATE_B` |
-| `REQ-CAM-003` | Prep 2D statis | Tahap 4 | Klik Kaelen/Lyra menggeser kamera `C0b` ke `Axiom Bench` / `Rite Desk` + `reduced-motion` | [03b-safehouse-rite-corner-1920x1080.png](./vertical-slice/03b-safehouse-rite-corner-1920x1080.png) | `PASS_GATE_B` |
-| `REQ-CAM-004` | Target tertutup sekutu Slot 2 | Tahap 4 | Seluruh musuh & reticle lantai terlihat utuh `100%` di `1080p` & `844x390` | [05-battle-ots-844x390.png](./vertical-slice/05-battle-ots-844x390.png) | `PASS_GATE_B` |
+| REQ ID | Kondisi Baseline (Tahap 0) | Tahap Target | Alat / Metode Verifikasi | Jalur Bukti | Status Teknis | Status Nyata |
+| :--- | :--- | :---: | :--- | :--- | :---: | :---: |
+| `REQ-CAM-001` | Oklusi `36.8% - 101.5%` | Fase 4 | Oklusi rendah, tetapi Dante terpotong tepi kanan & musuh terlalu kecil (framing HSR di Fase 4) | [05-battle-ots-1920x1080.png](./vertical-slice/05-battle-ots-1920x1080.png) | `PASS_GATE_B` | `greybox` |
+| `REQ-CAM-002` | Tanpa dither fade koridor | Fase 4 | Bayer 4x4 `uCameraDither` aktif di toon & outline shader | [ArenaScene.ts](../../src/scene/ArenaScene.ts) | `PASS_GATE_B` | `final` |
+| `REQ-CAM-003` | Prep 2D statis | Fase 4 | Safehouse 3D aktif, tetapi label menimpa Dante & tongkat Lyra clipping di 844x390 | [03-safehouse-844x390.png](./vertical-slice/03-safehouse-844x390.png) | `PASS_GATE_B` | `greybox` |
+| `REQ-CAM-004` | Target tertutup sekutu Slot 2 | Fase 4 | Mode overview masih menumpuk Rail-Hound & Stigmatist (atur ulang slot di Fase 4) | [06-battle-overview-1920x1080.png](./vertical-slice/06-battle-overview-1920x1080.png) | `PASS_GATE_B` | `greybox` |
 
 ---
 
 ## 5. Cutscene 3D Hidup (`REQ-CUT-001` .. `007`)
 
-| REQ ID | Kondisi Baseline (Tahap 0) | Tahap Target | Alat / Metode Verifikasi | Jalur Bukti | Status Kini |
-| :--- | :--- | :---: | :--- | :--- | :---: |
-| `REQ-CUT-001` | 4 unit berbaris kaku | Tahap 4 | Blocking busur 4 tokoh saling berhadapan di `C1` (`cutscenes.ts`) | [04-cutscene-1920x1080.png](./vertical-slice/04-cutscene-1920x1080.png) | `PASS_GATE_B` |
-| `REQ-CUT-002` | `0` lip-sync mulut | Tahap 4 | Pemetaan vokal real-time `charToVrmVowel` ke blendshape VRM `aa/ih/ou/ee/oh` | [CutsceneDirector.ts](../../src/scene/CutsceneDirector.ts) | `PASS_GATE_B` |
-| `REQ-CUT-003` | `0` kedipan & `lookAt` | Tahap 4 | Auto-blink `3-5s` & eye/head `lookAt` halus aktif di `AnimeActorUnit.ts` | [AnimeActorUnit.ts](../../src/scene/AnimeActorUnit.ts) | `PASS_GATE_B` |
-| `REQ-CUT-004` | Pendengar diam membeku | Tahap 4 | `>= 1` reaksi pendengar terprogram pada setiap beat Stage 1 (`cutscenes.ts`) | [cutscenes.ts](../../src/data/cutscenes.ts) | `PASS_GATE_B` |
-| `REQ-CUT-005` | Kamera tunggal statis | Tahap 4 | Katalog shot 180 derajat (`establishing_wide`, `ots_speaker`, `two_shot`, `closeup_emotion`, `listener_reaction`) | [cutscenes.ts](../../src/data/cutscenes.ts) | `PASS_GATE_B` |
-| `REQ-CUT-006` | Tanpa letterbox & drift | Tahap 4 | Drift kamera kontinu + letterbox `7vh` + scrim `#14131E` bawah | [04-cutscene-844x390.png](./vertical-slice/04-cutscene-844x390.png) | `PASS_GATE_B` |
-| `REQ-CUT-007` | Potret 2D, `// mood`, `Tap >>` | Tahap 4 | `0` kartu potret 2D, `0` label `//`, tutorial combat terpisah dari cerita | [DialogueOverlay.tsx](../../src/ui/components/DialogueOverlay.tsx) | `PASS_GATE_B` |
+| REQ ID | Kondisi Baseline (Tahap 0) | Tahap Target | Alat / Metode Verifikasi | Jalur Bukti | Status Teknis | Status Nyata |
+| :--- | :--- | :---: | :--- | :--- | :---: | :---: |
+| `REQ-CUT-001` | 4 unit berbaris kaku | Fase 4-7 | Blocking khusus hanya ada di Stage 1; Stage 2-8 `placeholder` (tersembunyi) | [cutscenes.ts](../../src/data/cutscenes.ts) | `PASS_GATE_B` | `greybox` |
+| `REQ-CUT-002` | `0` lip-sync mulut | Fase 4 | Lip-sync aktif, tetapi tidak terlihat dari kamera jauh (close-up di Fase 4) | [CutsceneDirector.ts](../../src/scene/CutsceneDirector.ts) | `PASS_GATE_B` | `greybox` |
+| `REQ-CUT-003` | `0` kedipan & `lookAt` | Fase 4 | Auto-blink & eye `lookAt` aktif, butuh kamera close-up agar terbaca | [AnimeActorUnit.ts](../../src/scene/AnimeActorUnit.ts) | `PASS_GATE_B` | `greybox` |
+| `REQ-CUT-004` | Pendengar diam membeku | Fase 4 | Reaksi pendengar terprogram di Stage 1 | [cutscenes.ts](../../src/data/cutscenes.ts) | `PASS_GATE_B` | `greybox` |
+| `REQ-CUT-005` | Kamera tunggal statis | Fase 4 | Shot sekarang terlalu jauh; close-up OTS & two-shot diterapkan di Fase 4 | [04-cutscene-1920x1080.png](./vertical-slice/04-cutscene-1920x1080.png) | `PASS_GATE_B` | `greybox` |
+| `REQ-CUT-006` | Tanpa letterbox & drift | Fase 4 | Subtitle menimpa karakter di `844x390`; perbaiki layout kotak dialog di Fase 2/4 | [04-cutscene-844x390.png](./vertical-slice/04-cutscene-844x390.png) | `PASS_GATE_B` | `greybox` |
+| `REQ-CUT-007` | Potret 2D, `// mood`, `Tap >>` | Fase 2 / 4 | Direvisi per D7: tambah papan nama faksi + close-up 3D + bust 2D di HUD | [DialogueOverlay.tsx](../../src/ui/components/DialogueOverlay.tsx) | `PASS_GATE_B` | `greybox` |
 
 ---
 
 ## 6. UI Dua Dialek & Aksesibilitas (`REQ-UI-001` .. `008`)
 
-| REQ ID | Kondisi Baseline (Tahap 0) | Tahap Target | Alat / Metode Verifikasi | Jalur Bukti | Status Kini |
-| :--- | :--- | :---: | :--- | :--- | :---: |
-| `REQ-UI-001` | `838` pelanggaran warna Tailwind | Tahap 4 | `node scripts/palette-lint.mjs --scan-src` -> **`0` pelanggaran** | [05-vertical-slice-report.md](./05-vertical-slice-report.md) | `PASS_GATE_B` |
-| `REQ-UI-002` | Battle `87/87 < 14px`, mobile `108/108 < 13px` | Tahap 4 | Audit DOM Chromium: **`0` teks `< 14px` (1080p)** & **`0` `< 13px` (844x390)** | [audit-results.json](./vertical-slice/audit-results.json) | `PASS_GATE_B` |
-| `REQ-UI-003` | `20` tombol `< 44px` di mobile | Tahap 4 | Audit DOM Chromium `844x390`: **`0` tombol `< 44x44px`** di semua 6 layar | [audit-results.json](./vertical-slice/audit-results.json) | `PASS_GATE_B` |
-| `REQ-UI-004` | Kontras rendah `slate-400` | Tahap 1 / 4 | `15/15` pasangan WCAG 2.1 PASS (`5.00:1` - `16.18:1`) | [palette-lint.mjs](../../scripts/palette-lint.mjs) | `PASS_GATE_B` |
-| `REQ-UI-005` | CDN Google Fonts | Tahap 4 | `0` `fonts.googleapis`, `0` request eksternal, `public/fonts/*.woff2` = `110.9 KB` | [index.css](../../src/index.css) | `PASS_GATE_B` |
-| `REQ-UI-006` | `80` `chamfer-*`, border `31`/`17`/`5` | Tahap 4 | `0` `chamfer-*`, **`0` border bersarang `>= 3` lapis** di semua 7 layar | [audit-results.json](./vertical-slice/audit-results.json) | `PASS_GATE_B` |
-| `REQ-UI-007` | Ikon/badge generik | Tahap 4 | Set SVG kustom `24x24` terpadu (`DomainIcon`, `RoleIcon`, `StatusIcon`, `ShardIcon`, `BreakIcon`) | [GameIcons.tsx](../../src/ui/icons/GameIcons.tsx) | `PASS_GATE_B` |
-| `REQ-UI-008` | Audio & motion homogen | Tahap 4 | Audio UI Dua Dialek (`playAxiomClick`/`playRiteClick`/bead clack/seam wipe) + `prefers-reduced-motion` | [SoundEngine.ts](../../src/audio/SoundEngine.ts) | `PASS_GATE_B` |
+| REQ ID | Kondisi Baseline (Tahap 0) | Tahap Target | Alat / Metode Verifikasi | Jalur Bukti | Status Teknis | Status Nyata |
+| :--- | :--- | :---: | :--- | :--- | :---: | :---: |
+| `REQ-UI-001` | `838` pelanggaran warna Tailwind | Fase 0+ | `node scripts/palette-lint.mjs --scan-src` -> `0` pelanggaran | [05-vertical-slice-report.md](./05-vertical-slice-report.md) | `PASS_GATE_B` | `final` |
+| `REQ-UI-002` | Battle `87/87 < 14px`, mobile `108/108 < 13px` | Fase 2 | Teks minimum lulus, tetapi angka damage 18-22px terlalu kecil (naik ke 36-48px di Fase 2) | [BattleScreen.tsx](../../src/ui/screens/BattleScreen.tsx) | `PASS_GATE_B` | `greybox` |
+| `REQ-UI-003` | `20` tombol `< 44px` di mobile | Fase 2 | Target sentuh lulus, tetapi tombol utama Map terpotong di `844x390` (perbaikan di Fase 2) | [02-map-844x390.png](./vertical-slice/02-map-844x390.png) | `PASS_GATE_B` | `greybox` |
+| `REQ-UI-004` | Kontras rendah `slate-400` | Fase 0+ | `15/15` pasangan WCAG 2.1 PASS (`5.00:1` - `16.18:1`) | [palette-lint.mjs](../../scripts/palette-lint.mjs) | `PASS_GATE_B` | `final` |
+| `REQ-UI-005` | CDN Google Fonts | Fase 0+ | `0` request eksternal, font lokal `public/fonts/*.woff2` | [index.css](../../src/index.css) | `PASS_GATE_B` | `final` |
+| `REQ-UI-006` | `80` `chamfer-*`, border `31`/`17`/`5` | Fase 2-3 | Nesting lulus, tetapi gaya masih terasa web dashboard (ornamen & skin game di Fase 2-3) | [07-codex-1920x1080.png](./vertical-slice/07-codex-1920x1080.png) | `PASS_GATE_B` | `greybox` |
+| `REQ-UI-007` | Ikon/badge generik | Fase 3 | SVG dasar ada; ikon skill unik (16 buah) & ikon mode buta warna di Fase 3 | [GameIcons.tsx](../../src/ui/icons/GameIcons.tsx) | `PASS_GATE_B` | `greybox` |
+| `REQ-UI-008` | Audio & motion homogen | Fase 3 | Audio masih 100% synth oscillator (0 file audio); file `.ogg`/`.mp3` di Fase 3 | [SoundEngine.ts](../../src/audio/SoundEngine.ts) | `PASS_GATE_B` | `placeholder` |
 
 ---
 
-## 7. Informasi 3 Tingkat (`REQ-INFO-001` .. `006`)
+## 7. Informasi Pemain (`REQ-INFO-001` .. `006`, Direvisi D1 & D6)
 
-| REQ ID | Kondisi Baseline (Tahap 0) | Tahap Target | Alat / Metode Verifikasi | Jalur Bukti | Status Kini |
-| :--- | :--- | :---: | :--- | :--- | :---: |
-| `REQ-INFO-001` | `Est 159 (Crit 239 @ 10%)` | Tahap 4 | Segmen **Ghost HP Preview (`#D97B48`)** langsung di bar HP target; nol string `Est/Crit` default | [05-battle-ots-1920x1080.png](./vertical-slice/05-battle-ots-1920x1080.png) | `PASS_GATE_B` |
-| `REQ-INFO-002` | `+20%` / `-20%` di HUD & Title | Tahap 4 | Panah `Strong`/`Weak`, banner reaksi penjelasan pertama kali, & ikon Break di atas bar HP boss | [05-battle-ots-1920x1080.png](./vertical-slice/05-battle-ots-1920x1080.png) | `PASS_GATE_B` |
-| `REQ-INFO-003` | `TIMELINE AV`, `0 -> 81` | Tahap 4 | Ribbon giliran horizontal melingkar tanpa angka AV + reorder visual saat preview | [ActionBar.tsx](../../src/ui/components/ActionBar.tsx) | `PASS_GATE_B` |
-| `REQ-INFO-004` | `HP 1050/1050`, `45%`, titik SP | Tahap 4 | Kartu Dua Dialek bercincin konsentris tanpa `%` + seam `#CFC6F0` + rel 5 manik kuningan SP | [05-battle-ots-1920x1080.png](./vertical-slice/05-battle-ots-1920x1080.png) | `PASS_GATE_B` |
-| `REQ-INFO-005` | `4 AP`, `Scale 80%`, `W1: 3`, `AIZN-0 BUILD` | Tahap 4 | Seluruh label sistem internal dihapus dari Title, Peta Zero-Meridian, Safehouse, & Battle | [02-map-1920x1080.png](./vertical-slice/02-map-1920x1080.png) | `PASS_GATE_B` |
-| `REQ-INFO-006` | `InspectDrawer` selalu tampilkan angka | Tahap 4 | Toggle `Show combat numbers` default OFF di Settings + unit test persistensi `saveStore.test.ts` | [08-settings-1920x1080.png](./vertical-slice/08-settings-1920x1080.png) | `PASS_GATE_B` |
+| REQ ID | Kondisi Baseline (Tahap 0) | Tahap Target | Alat / Metode Verifikasi | Jalur Bukti | Status Teknis | Status Nyata |
+| :--- | :--- | :---: | :--- | :--- | :---: | :---: |
+| `REQ-INFO-001` | `Est 159 (Crit 239 @ 10%)` | Fase 1-2 | Ghost HP ada; perlu tambahan preview pengurangan Stagger & label `Crossphase!` | [BattleScreen.tsx](../../src/ui/screens/BattleScreen.tsx) | `PASS_GATE_B` | `greybox` |
+| `REQ-INFO-002` | `+20%` / `-20%` di HUD & Title | Fase 1-2 | Penjelas reaksi hanya tampil 2,1 detik; diganti tutorial T0 + tooltip di Fase 2 | [BattleScreen.tsx](../../src/ui/screens/BattleScreen.tsx) | `PASS_GATE_B` | `greybox` |
+| `REQ-INFO-003` | `TIMELINE AV`, `0 -> 81` | Fase 2 | Direvisi D1: kolom giliran vertikal + nilai AV default ON + preview geser | [ActionBar.tsx](../../src/ui/components/ActionBar.tsx) | `PASS_GATE_B` | `greybox` |
+| `REQ-INFO-004` | `HP 1050/1050`, `45%`, titik SP | Fase 2 | Direvisi D1: bar HP tebal + angka, papan musuh lengkap (nama/Lv/weakness/Stagger) | [UltimateBar.tsx](../../src/ui/components/UltimateBar.tsx) | `PASS_GATE_B` | `greybox` |
+| `REQ-INFO-005` | `4 AP`, `Scale 80%`, `W1: 3` | Fase 0-2 | Nama Map & Stage sudah disamakan di Fase 0; AP temporer dihapus di Fase 1 | [GLOSSARY.md](../GLOSSARY.md) | `PASS_GATE_B` | `greybox` |
+| `REQ-INFO-006` | `InspectDrawer` selalu tampilkan angka | Fase 1-2 | Direvisi D1: `Show combat numbers` default ON di Save v3 (mode Ringkas opsional) | [saveStore.ts](../../src/storage/saveStore.ts) | `PASS_GATE_B` | `greybox` |
 
 ---
 
 ## 8. Kinerja, Engine, & Offline (`REQ-PERF-001` .. `005`)
 
-| REQ ID | Kondisi Baseline (Tahap 0) | Tahap Target | Alat / Metode Verifikasi | Jalur Bukti | Status Kini |
-| :--- | :--- | :---: | :--- | :--- | :---: |
-| `REQ-PERF-001` | `34/34` unit test lulus | Tahap 4 / 5 / 6 | `npm test` `34/34` PASS; `0` file disentuh di `src/engine/` | [05-vertical-slice-report.md](./05-vertical-slice-report.md) | `PASS_GATE_B` |
-| `REQ-PERF-002` | Belum diukur dengan VRM | Tahap 4 / 6 | Terukur `509-514` draw calls di `Standard` (di atas target `<= 120`); batching `InstancedMesh` & profiling FPS GPU terintegrasi di Tahap 6 | [audit-results.json](./vertical-slice/audit-results.json) | `PARTIAL_SLICE` |
-| `REQ-PERF-003` | Belum diuji siklus battle | Tahap 4 / 6 | Siklus keluar-masuk battle Chromium: `geometries 191->191 (delta 0)`, `textures 190->190 (delta 0)` | [audit-results.json](./vertical-slice/audit-results.json) | `PASS_GATE_B` |
-| `REQ-PERF-004` | Gagal offline (Google Fonts) | Tahap 4 / 6 | `externalRequestCount = 0` di Chromium + `vite build` bersih; uji Capacitor Android di Tahap 6 | [audit-results.json](./vertical-slice/audit-results.json) | `PASS_GATE_B` |
-| `REQ-PERF-005` | Build baseline lulus | Tahap 4 / 5 / 6 | `typecheck`, `test`, `build`, `palette-lint`, `validate:models` exit `0`, console `0` error | [05-vertical-slice-report.md](./05-vertical-slice-report.md) | `PASS_GATE_B` |
+| REQ ID | Kondisi Baseline (Tahap 0) | Tahap Target | Alat / Metode Verifikasi | Jalur Bukti | Status Teknis | Status Nyata |
+| :--- | :--- | :---: | :--- | :--- | :---: | :---: |
+| `REQ-PERF-001` | `34/34` unit test lulus | Fase 0-7 | Engine murni deterministik + unit test + soak test 50-seed | [combatEngine.test.ts](../../src/engine/__tests__/combatEngine.test.ts) | `PASS_GATE_B` | `final` |
+| `REQ-PERF-002` | Belum diukur dengan VRM | Fase 4 | Draw calls masih `509-514` (target `<= 120`); batching `InstancedMesh` & atlas di Fase 4 | [audit-results.json](./vertical-slice/audit-results.json) | `PARTIAL_SLICE` | `greybox` |
+| `REQ-PERF-003` | Belum diuji siklus battle | Fase 4 | `geometries delta 0`, `textures delta 0` pada siklus keluar-masuk | [audit-results.json](./vertical-slice/audit-results.json) | `PASS_GATE_B` | `final` |
+| `REQ-PERF-004` | Gagal offline (Google Fonts) | Fase 2 / 7 | `externalRequestCount = 0`; layar loading + code-split di Fase 2, uji Capacitor di Fase 7 | [audit-results.json](./vertical-slice/audit-results.json) | `PASS_GATE_B` | `greybox` |
+| `REQ-PERF-005` | Build baseline lulus | Fase 0+ | `typecheck`, `test`, `build`, `palette-lint` exit `0` | [05-vertical-slice-report.md](./05-vertical-slice-report.md) | `PASS_GATE_B` | `final` |
 
 ---
 
-## Ringkasan Status Saat Ini (Siap GATE B)
+## Ringkasan Status Nyata Produk (Pasca Fase 0)
 
 - **Total Requirement:** `59`
-- `PASS_GATE_B`: **`55`** (seluruh kualitas visual, model Stage 1, kamera `<= 12%`, cutscene 3D hidup, UI Dua Dialek, informasi 3 tingkat, zero error, zero leak, dan offline font).
-- `PASS_GATE_A`: **`3`** (`REQ-MDL-003`, `REQ-MDL-010`, `REQ-MDL-013` lulus aset Stage 1; profiling FPS 8 unit perangkat nyata dilanjutkan di Tahap 6).
-- `PARTIAL_SLICE`: **`1`** (`REQ-PERF-002`: draw calls `509-514` pada preset `Standard` perlu batching `InstancedMesh` di Tahap 6 agar `<= 120`).
+- **`final`:** `9` (fondasi engine deterministik, palet/kontras WCAG, font offline, lisensi model, material prefix loader, penamaan singkat, dither kamera, zero GPU leak, pipeline build/lint).
+- **`greybox`:** `49` (sistem aktif secara teknis, tetapi masih memerlukan overhaul mekanik/progresi Fase 1, redesign UX/UI Fase 2, art 2D Fase 3, dan overhaul 3D/animasi/C1/draw-calls Fase 4).
+- **`placeholder`:** `1` (`REQ-UI-008`: audio masih 100% synth tanpa file audio nyata; plus konten Stage 2-8, 6 hero, Quick Skirmish, dan Local Draft yang disembunyikan lewat `src/config/contentGate.ts`).

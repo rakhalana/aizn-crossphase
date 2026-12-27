@@ -10,11 +10,11 @@ Every interface surface, 3D model, environment, and effect expresses the collisi
 
 ### Surface Mode Selection per Screen
 - **Title Screen:** *Experience* (full-bleed 3D living key art at Pylon 3 dusk; typography-led vertical navigation, zero dashboard chrome).
-- **Stage Select (Zero-Meridian Map):** *Experience + Operate* (illustrated city map with 8 linked nodes and one contextual side briefing sheet).
-- **Seam Safehouse (Pre-Battle Prep):** *Experience + Operate* (3D depot interior where camera moves to the selected character's personal corner; maximum 3 visible decisions).
-- **Battle HUD:** *Operate (High-Clarity Tactical)* (uncluttered peripheral rings, horizontal turn ribbon, circular action dials, abacus-bead SP rail).
-- **Cutscenes:** *Experience (Cinema 2.35:1)* (3D blocking + bottom scrim subtitle only; zero portrait cards or dialog boxes).
-- **Codex Dossier:** *Read* (editorial porcelain/vellum character sheet with 3D turntable and opt-in full numbers).
+- **Stage Select (Zero-Meridian Map):** *Experience + Operate* (illustrated city map displaying released stages with unified names from `docs/GLOSSARY.md` and one contextual briefing sheet).
+- **Safehouse (Pre-Battle Formation & Build):** *Experience + Operate* (3D depot interior showing the active squad, formation order, and persistent hero Build controls).
+- **Battle HUD:** *Operate (High-Clarity Tactical)* (vertical turn-order column with AV and shift preview, overhead enemy plates with HP + Stagger + weakness icons, 2D bust hero cards with energy-ring Ultimate triggers, SP rail, and illustrated action buttons).
+- **Cutscenes:** *Experience (Cinema 2.35:1)* (3D blocking with establishing, two-shot, and close-up framing + faction nameplate above the dialogue box; Battle HUD uses 2D bust portraits per D7).
+- **Roster & Archive (formerly Codex):** *Read* (character showcase with full-body framing, Overview/Skills/Build/Story tabs, plus separate Archive for encountered enemies, glossary, and reaction guide).
 
 ---
 
@@ -44,7 +44,7 @@ Default Tailwind colors (`sky-*`, `rose-*`, `amber-*`, `slate-*`, `cyan-*`, `eme
 | `--crossphase-seam` | `#CFC6F0` | Phase-shift wipe seam and reaction intersection |
 | `--crossphase-white` | `#F4F0E8` | Warm white body text on dark Rite/scrim surfaces (`15.14:1`) |
 | `--domain-kinetic` | `#D9772B` | Kinetic icon/VFX fill (`#9A4B12` on porcelain, `5.00:1`) |
-| `--domain-phase` | `#2FA39A` | Phase icon/VFX fill (`#1B6B64` on porcelain, `5.09:1`) |
+| `--domain-phase` | `#2FA39A` | Flux (`phase` ID) icon/VFX fill (`#1B6B64` on porcelain, `5.09:1`) |
 | `--domain-arcane` | `#B8323B` | Arcane icon/VFX fill (`#98222B` on porcelain, `6.53:1`) |
 | `--heal-pale` | `#BFE3C9` | Restrained healing tint (`#1E5E42` on porcelain) |
 
@@ -71,19 +71,20 @@ Default Tailwind colors (`sky-*`, `rose-*`, `amber-*`, `slate-*`, `cyan-*`, `eme
 - **Frame Breaking:** Offscreen-rendered 3D VRM hero busts overlap the top edge of HUD frames rather than sitting boxed inside borders.
 - **Nesting Cap (`REQ-UI-003`):** Maximum **2 container nesting levels**. Never place bordered cards inside bordered cards inside bordered columns. Text over 3D/art uses gradient scrims, never opaque boxes.
 - **Decision Cap (`REQ-UI-004`):** Maximum **3 visible decisions** per screen, one unmistakable focal subject, generous negative space.
-- **Single-Weight Custom SVG Iconography:** All Domain (`Kinetic` 3 converging chevrons, `Phase` 2 offset circles, `Arcane` spoked halo), Role, Status, and Shard icons share one unified vector stroke grid. Zero emojis, zero sparkles, zero decorative pill floods, zero `// code-comment` UI strings.
+- **Single-Weight Custom Iconography & Consistent Controls:** All Domain (`Kinetic` 3 converging chevrons, `Flux` 2 offset circles, `Arcane` spoked halo), Role, Status, and Shard icons share one unified grid and distinct colorblind-safe shapes. Use one unified corner radius across panels and three consistent game button variants (Primary, Secondary, Danger). Zero emojis, zero sparkles, zero decorative pill floods, zero `// code-comment` UI strings.
 
 ---
 
-## 5. Three-Tier Player Information Policy (`REQ-INFO`)
+## 5. Player Information Policy (Revised v3 - Decision D1)
 
-- **Tier 1 (Always Visible):** Numberless HP bars, abacus-bead SP rail, circular Ultimate energy ring (clicks with seal stamp when full), status icons with turn counters, Strong/Weak domain arrows, floating combat damage numbers, skill names, 3-pip character summaries (*Guard / Power / Tempo*), and illustrated Field Modules (*Choose 2 of 4*).
-- **Tier 2 (On Hover / Target Select):** Plain-English skill sentence, **ghost HP preview segment** directly on the target's HP bar, animated portrait shift on the turn ribbon, and Boss Channeling telegraph with break icon.
-- **Tier 3 (Codex & Opt-In Toggle):** Full numerical stats (`HP`, `ATK`, `DEF`, `SPD`, `Crit%`, `EffHit`, `EffRES`, `AV`, `Est DMG`) appear in **Codex** and when the player enables **`Show combat numbers`** in Settings (default **OFF**, persisted in `saveStore`).
+- **Default Mode (`Show combat numbers: ON`):** Players see both visual previews and crisp numerical telemetry by default: HP bars with current/max numbers, Stagger bars, vertical turn order with AV values and shift previews, large damage numbers (`36-48px` at 1080p, `22-28px` at 844x390), SP costs (`+1 SP` / `-1 SP`), ghost HP + Stagger break previews, and `Crossphase!` trigger indicators.
+- **Compact Mode (`Show combat numbers: OFF`, opt-in in Settings):** Hides raw AV and detailed stat numbers during combat while preserving all visual bars, Strong/Weak arrows, ghost HP previews, and reaction callouts.
+- **Roster & Archive Reference:** Complete base stats, Level/Tuning/Focus/Overdrive projections, enemy weaknesses, and glossary definitions remain readable in Roster and Archive at all times.
+- **Localization (`EN` / `ID`, Decision D6):** All UI copy, tooltips, tutorials, and settings support English and Bahasa Indonesia; proper nouns remain untranslated.
 
 ---
 
 ## 6. Motion & Audio Signature
 
-- **UI Motion (`prefers-reduced-motion` respected):** Screen transitions wipe via a pale `#CFC6F0` Crossphase seam (`320ms`); Axiom selections snap along straight lines (`120ms cubic-bezier(0.2, 0, 0, 1)`); Rite selections pivot/stamp rotationally (`180ms cubic-bezier(0.16, 1, 0.3, 1)`). Never use `transition: all`.
-- **UI Audio:** Axiom controls trigger crisp dry mechanical clicks; Rite controls trigger short muted bronze bell chimes or parchment brush ticks; Cross-Phase transitions layer both.
+- **UI Motion (`prefers-reduced-motion` + dedicated Settings toggles):** Screen transitions wipe via a pale `#CFC6F0` Crossphase seam (`320ms`); Axiom selections snap linearly (`120ms cubic-bezier(0.2, 0, 0, 1)`); Rite selections pivot rotationally (`180ms cubic-bezier(0.16, 1, 0.3, 1)`). Screen shake and hit-stop have independent Accessibility toggles in Settings. Never use `transition: all`.
+- **Audio Architecture (Decision D5):** Local offline-rendered `.ogg`/`.mp3` files under `public/assets/audio/` drive BGM loops, battle SFX, UI clicks/chimes, and location ambience through WebAudio `AudioBuffer` playback, keeping the procedural synthesizer strictly as a fallback.
