@@ -1,5 +1,10 @@
 import { useMemo, useState } from 'react';
 import { soundEngine } from '../../audio/SoundEngine';
+import {
+  type ContentGateConfig,
+  filterReleasedHeroes,
+  getContentGate,
+} from '../../config/contentGate';
 import { CHARACTER_LIST } from '../../data/characters';
 import { getShortName } from '../../data/displayMeta';
 import { CHARACTER_DOSSIERS } from '../../data/dossiers';
@@ -15,6 +20,7 @@ import { ShardIcon } from '../icons/GameIcons';
 
 interface CodexScreenProps {
   saveData: SaveData;
+  contentGate?: ContentGateConfig;
   onUnlockWithShards: (characterId: string) => void;
   onBack: () => void;
 }
@@ -27,21 +33,37 @@ const STAT_MAX = { hp: 1400, atk: 340, def: 300, spd: 130 };
  * - Axiom dossiers render on crisp Porcelain (#E9E7DF); Rite dossiers on warm Vellum (#EFE8DA).
  * - Full Tier 3 numbers, live 3D VRM turntable, Field Modules, and Lore Archive.
  */
-export function CodexScreen({ saveData, onUnlockWithShards, onBack }: CodexScreenProps) {
+export function CodexScreen({
+  saveData,
+  contentGate,
+  onUnlockWithShards,
+  onBack,
+}: CodexScreenProps) {
   useAvatarSync();
 
+  const gate = useMemo(() => contentGate ?? getContentGate(), [contentGate]);
+  const visibleCharacters = useMemo(
+    () => filterReleasedHeroes(CHARACTER_LIST, gate),
+    [gate],
+  );
+
   const [filter, setFilter] = useState<'all' | Faction>('all');
-  const [selectedId, setSelectedId] = useState<string>(CHARACTER_LIST[0].id);
+  const [selectedId, setSelectedId] = useState<string>(
+    visibleCharacters[0]?.id ?? CHARACTER_LIST[0].id,
+  );
   const [detailTab, setDetailTab] = useState<'combat' | 'dossier'>('combat');
 
   const filteredList = useMemo(() => {
-    if (filter === 'all') return CHARACTER_LIST;
-    return CHARACTER_LIST.filter((c) => c.faction === filter);
-  }, [filter]);
+    if (filter === 'all') return visibleCharacters;
+    return visibleCharacters.filter((c) => c.faction === filter);
+  }, [filter, visibleCharacters]);
 
   const selected = useMemo(
-    () => CHARACTER_LIST.find((c) => c.id === selectedId) ?? CHARACTER_LIST[0],
-    [selectedId],
+    () =>
+      visibleCharacters.find((c) => c.id === selectedId) ??
+      visibleCharacters[0] ??
+      CHARACTER_LIST[0],
+    [selectedId, visibleCharacters],
   );
 
   const isAxiom = selected.faction === 'axiom';
@@ -233,7 +255,7 @@ export function CodexScreen({ saveData, onUnlockWithShards, onBack }: CodexScree
                   </div>
                 </div>
 
-                {!isUnlocked && (
+                {!isUnlocked && gate.allowShardHeroUnlock && (
                   <button
                     type="button"
                     disabled={!canAfford}

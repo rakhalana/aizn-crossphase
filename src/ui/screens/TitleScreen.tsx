@@ -1,5 +1,11 @@
 import { useEffect, useMemo, useRef } from 'react';
 import { soundEngine } from '../../audio/SoundEngine';
+import {
+  type ContentGateConfig,
+  filterReleasedSquad,
+  filterReleasedStages,
+  getContentGate,
+} from '../../config/contentGate';
 import { getCharacterById } from '../../data/characters';
 import { PALETTE } from '../../data/palette';
 import { STAGES } from '../../data/stages';
@@ -11,6 +17,7 @@ import { SettingsIcon, ShardIcon } from '../icons/GameIcons';
 
 interface TitleScreenProps {
   saveData: SaveData;
+  contentGate?: ContentGateConfig;
   onOpenCampaign: () => void;
   onOpenLocalDraft: () => void;
   onStartQuickSkirmish: () => void;
@@ -64,27 +71,29 @@ function buildShowcaseUnits(ids: string[]): UnitState[] {
  */
 export function TitleScreen({
   saveData,
+  contentGate,
   onOpenCampaign,
   onOpenLocalDraft,
   onStartQuickSkirmish,
   onOpenCodex,
   onOpenSettings,
 }: TitleScreenProps) {
+  const gate = useMemo(() => contentGate ?? getContentGate(), [contentGate]);
   const canvasMountRef = useRef<HTMLDivElement | null>(null);
   const sceneRef = useRef<ArenaScene | null>(null);
 
   const showcaseUnits = useMemo(() => {
-    const ids =
+    const rawIds =
       saveData.lastAiSquadIds.length === 4 ? saveData.lastAiSquadIds : DEFAULT_SHOWCASE_IDS;
-    return buildShowcaseUnits(ids);
-  }, [saveData.lastAiSquadIds]);
+    return buildShowcaseUnits(filterReleasedSquad(rawIds, gate));
+  }, [saveData.lastAiSquadIds, gate]);
+
+  const visibleStages = useMemo(() => filterReleasedStages(STAGES, gate), [gate]);
 
   const clearedCount = useMemo(
     () =>
-      Object.keys(saveData.clearedStages).filter(
-        (k) => (saveData.clearedStages[Number(k)] ?? 0) > 0,
-      ).length,
-    [saveData.clearedStages],
+      visibleStages.filter((s) => (saveData.clearedStages[s.stageNumber] ?? 0) > 0).length,
+    [saveData.clearedStages, visibleStages],
   );
 
   // Pre-warm Stage 1 offscreen 3D bust portraits in background
@@ -212,7 +221,9 @@ export function TitleScreen({
             }}
           >
             {clearedCount > 0
-              ? `Campaign Progress: ${clearedCount} of ${STAGES.length} Districts Cleared`
+              ? `Campaign Progress: ${clearedCount} of ${visibleStages.length} ${
+                  visibleStages.length === 1 ? 'District' : 'Districts'
+                } Cleared`
               : 'Where Axiom precision meets Rite liturgy across the severed canal.'}
           </p>
 
@@ -260,37 +271,41 @@ export function TitleScreen({
               <span className="hud-text-shadow">Codex</span>
             </button>
 
-            <button
-              type="button"
-              onClick={() => {
-                soundEngine.playAxiomClick();
-                onOpenLocalDraft();
-              }}
-              className="tap-target title-editorial-btn w-full pl-5 pr-4 py-1.5 text-left font-semibold flex items-center gap-3 opacity-88 hover:opacity-100"
-              style={{
-                fontSize: 'clamp(15px, 1.9vh, 18px)',
-                color: PALETTE.crossphase.white,
-                borderLeft: `2px solid ${PALETTE.crossphase.seam}`,
-              }}
-            >
-              <span className="hud-text-shadow">Local Draft</span>
-            </button>
+            {gate.allowLocalDraft && (
+              <button
+                type="button"
+                onClick={() => {
+                  soundEngine.playAxiomClick();
+                  onOpenLocalDraft();
+                }}
+                className="tap-target title-editorial-btn w-full pl-5 pr-4 py-1.5 text-left font-semibold flex items-center gap-3 opacity-88 hover:opacity-100"
+                style={{
+                  fontSize: 'clamp(15px, 1.9vh, 18px)',
+                  color: PALETTE.crossphase.white,
+                  borderLeft: `2px solid ${PALETTE.crossphase.seam}`,
+                }}
+              >
+                <span className="hud-text-shadow">Local Draft</span>
+              </button>
+            )}
 
-            <button
-              type="button"
-              onClick={() => {
-                soundEngine.playAxiomClick();
-                onStartQuickSkirmish();
-              }}
-              className="tap-target title-editorial-btn w-full pl-5 pr-4 py-1.5 text-left font-semibold flex items-center gap-3 opacity-82 hover:opacity-100"
-              style={{
-                fontSize: 'clamp(14px, 1.75vh, 16px)',
-                color: PALETTE.crossphase.seam,
-                borderLeft: '2px solid rgba(207, 198, 240, 0.40)',
-              }}
-            >
-              <span className="hud-text-shadow">Quick Skirmish</span>
-            </button>
+            {gate.allowQuickSkirmish && (
+              <button
+                type="button"
+                onClick={() => {
+                  soundEngine.playAxiomClick();
+                  onStartQuickSkirmish();
+                }}
+                className="tap-target title-editorial-btn w-full pl-5 pr-4 py-1.5 text-left font-semibold flex items-center gap-3 opacity-82 hover:opacity-100"
+                style={{
+                  fontSize: 'clamp(14px, 1.75vh, 16px)',
+                  color: PALETTE.crossphase.seam,
+                  borderLeft: '2px solid rgba(207, 198, 240, 0.40)',
+                }}
+              >
+                <span className="hud-text-shadow">Quick Skirmish</span>
+              </button>
+            )}
           </nav>
         </div>
       </main>

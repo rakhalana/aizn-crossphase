@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { resolveContentGate } from '../../config/contentGate';
 import {
   buildAutoFitAllocations,
   getTotalAllocationCost,
@@ -16,7 +17,8 @@ import {
 } from '../saveStore';
 
 describe('Campaign Save Store v2, Migration & Unlock Progression', () => {
-  it('grants first-clear character unlock and shards, then repeat-clear shards on replay', () => {
+  it('grants Stage 1 bonus shards without placeholder hero unlock, then repeat-clear shards on replay', () => {
+    const defaultGate = resolveContentGate({ isDev: false, search: '' });
     const initial = createDefaultSaveData();
     expect(initial.version).toBe(2);
     expect(initial.unlockedCharacterIds).toHaveLength(4);
@@ -24,26 +26,27 @@ describe('Campaign Save Store v2, Migration & Unlock Progression', () => {
     expect(initial.zeroMeridianEmblem).toBe(false);
     expect(initial.settings.showCombatNumbers).toBe(false);
 
-    // Stage 1 first clear unlocks Isolde + 30 Shards
-    const first = recordStageVictory(initial, 1);
+    // Stage 1 first clear grants bonus 50 Shards (Isolde deferred to Phase 6 per D8)
+    const first = recordStageVictory(initial, 1, defaultGate);
     expect(first.firstClear).toBe(true);
-    expect(first.shardsEarned).toBe(30);
-    expect(first.newlyUnlockedCharacterId).toBe('isolde');
+    expect(first.shardsEarned).toBe(50);
+    expect(first.newlyUnlockedCharacterId).toBeNull();
     expect(first.earnedEmblem).toBe(false);
-    expect(first.nextSave.unlockedCharacterIds).toContain('isolde');
-    expect(first.nextSave.shards).toBe(30);
+    expect(first.nextSave.unlockedCharacterIds).not.toContain('isolde');
+    expect(first.nextSave.shards).toBe(50);
     expect(first.nextSave.clearedStages[1]).toBe(1);
 
-    // Stage 1 replay yields repeatClearShards (15) without re-triggering unlock
-    const replay = recordStageVictory(first.nextSave, 1);
+    // Stage 1 replay yields repeatClearShards (15)
+    const replay = recordStageVictory(first.nextSave, 1, defaultGate);
     expect(replay.firstClear).toBe(false);
     expect(replay.shardsEarned).toBe(15);
     expect(replay.newlyUnlockedCharacterId).toBeNull();
-    expect(replay.nextSave.shards).toBe(45);
+    expect(replay.nextSave.shards).toBe(65);
     expect(replay.nextSave.clearedStages[1]).toBe(2);
   });
 
-  it('unlocks locked characters early with Shards and refunds +50% bonus Shards on later stage first-clear', () => {
+  it('unlocks locked characters early with Shards and refunds +50% bonus Shards when hero is released', () => {
+    const unlockedGate = resolveContentGate({ unlockAll: true });
     const save = { ...createDefaultSaveData(), shards: 60 };
 
     const ok = unlockCharacterWithShards(save, 'renji');
@@ -55,11 +58,53 @@ describe('Campaign Save Store v2, Migration & Unlock Progression', () => {
     expect(insufficient.unlocked).toBe(false);
     expect(insufficient.nextSave.shards).toBe(10);
 
-    const stage2Clear = recordStageVictory(ok.nextSave, 2);
+    const stage2Clear = recordStageVictory(ok.nextSave, 2, unlockedGate);
     expect(stage2Clear.firstClear).toBe(true);
     expect(stage2Clear.newlyUnlockedCharacterId).toBeNull();
     expect(stage2Clear.shardsEarned).toBe(53);
     expect(stage2Clear.nextSave.shards).toBe(63);
+  });
+
+  it('preserves hidden-content save data (Stages 2-8 clears & gated hero unlocks) across hydration and Stage 1 clears', () => {
+    const defaultGate = resolveContentGate({ isDev: false, search: '' });
+    const existingSave = {
+      version: 2,
+      unlockedCharacterIds: ['kaelen', 'sera', 'lyra', 'dante', 'isolde', 'malakor'],
+      clearedStages: { 1: 1, 2: 2, 3: 1 },
+      shards: 90,
+      lastAiSquadIds: ['kaelen', 'isolde', 'lyra', 'malakor'],
+      savedStageAllocations: {
+        2: { kaelen: { characterId: 'kaelen', skillBranch: 'A' } },
+      },
+      zeroMeridianEmblem: false,
+      settings: {
+        speedMultiplier: 2,
+        sfxVolume: 0.65,
+        bgmVolume: 0.36,
+        muted: false,
+        bgmMuted: false,
+        quality: 'standard',
+        showCombatNumbers: false,
+      },
+    };
+
+    const hydrated = hydrateSaveData(existingSave);
+    expect(hydrated.unlockedCharacterIds).toEqual(
+      expect.arrayContaining(['isolde', 'malakor']),
+    );
+    expect(hydrated.clearedStages[2]).toBe(2);
+    expect(hydrated.clearedStages[3]).toBe(1);
+    expect(hydrated.savedStageAllocations[2]?.kaelen?.skillBranch).toBe('A');
+
+    // Replaying Stage 1 under default content gate never strips hidden progress
+    const afterStage1 = recordStageVictory(hydrated, 1, defaultGate).nextSave;
+    expect(afterStage1.unlockedCharacterIds).toEqual(
+      expect.arrayContaining(['isolde', 'malakor']),
+    );
+    expect(afterStage1.clearedStages[1]).toBe(2);
+    expect(afterStage1.clearedStages[2]).toBe(2);
+    expect(afterStage1.clearedStages[3]).toBe(1);
+    expect(afterStage1.savedStageAllocations[2]?.kaelen?.skillBranch).toBe('A');
   });
 
   it('migrates legacy version 1 save cleanly to version 2 without losing progress', () => {
@@ -124,8 +169,8 @@ describe('Campaign Save Store v2, Migration & Unlock Progression', () => {
     expect(base.activePresetIndex).toBe(0);
     expect(base.squadPresets[1].name).toBe('Team 2');
 
-    // Unlock Isolde and assign custom preset 2
-    const withIsolde = recordStageVictory(base, 1).nextSave;
+    // Unlock Isolde via Shards and assign custom preset 2
+    const withIsolde = unlockCharacterWithShards({ ...base, shards: 100 }, 'isolde').nextSave;
     const renamed = updateSquadPreset(withIsolde, 1, {
       name: '  Pyre Strike  ',
       squadIds: ['isolde', 'sera', 'lyra', 'dante'],

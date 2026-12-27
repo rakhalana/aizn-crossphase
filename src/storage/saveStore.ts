@@ -1,3 +1,8 @@
+import {
+  type ContentGateConfig,
+  getContentGate,
+  isHeroReleased,
+} from '../config/contentGate';
 import { CHARACTERS_BY_ID, STARTER_CHARACTER_IDS } from '../data/characters';
 import { getStageByNumber } from '../data/stages';
 import type { CharacterPreBattleAllocation } from '../engine/types';
@@ -337,6 +342,7 @@ export function unlockCharacterWithShards(
 export function recordStageVictory(
   save: SaveData,
   stageNumber: number,
+  gate: ContentGateConfig = getContentGate(),
 ): {
   nextSave: SaveData;
   shardsEarned: number;
@@ -351,7 +357,11 @@ export function recordStageVictory(
 
   const unlockedSet = new Set(save.unlockedCharacterIds);
   let newlyUnlockedCharacterId: string | null = null;
-  if (firstClear && stage.firstClearUnlockId) {
+  if (
+    firstClear &&
+    stage.firstClearUnlockId &&
+    isHeroReleased(stage.firstClearUnlockId, gate)
+  ) {
     if (!unlockedSet.has(stage.firstClearUnlockId)) {
       unlockedSet.add(stage.firstClearUnlockId);
       newlyUnlockedCharacterId = stage.firstClearUnlockId;

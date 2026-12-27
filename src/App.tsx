@@ -1,7 +1,12 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { lockMobileLandscape } from './app/mobileOrientation';
 import { soundEngine } from './audio/SoundEngine';
-import { getStageByNumber, STAGES } from './data/stages';
+import {
+  filterReleasedSquad,
+  getContentGate,
+  isStageReleased,
+} from './config/contentGate';
+import { getStageByNumber } from './data/stages';
 import { generateStageWaveRosters } from './engine/battleEngine';
 import type {
   BattleSetup,
@@ -47,12 +52,16 @@ interface PrepSession {
 }
 
 export default function App() {
+  const contentGate = useMemo(() => getContentGate(), []);
   const [saveData, setSaveData] = useState<SaveData>(() => loadSaveData());
   const [route, setRoute] = useState<AppRoute>('title');
   const [seamWipeKey, setSeamWipeKey] = useState(0);
   const [codexReturnRoute, setCodexReturnRoute] = useState<AppRoute>('title');
 
   const navigateRoute = (nextRoute: AppRoute) => {
+    if (nextRoute === 'local_draft' && !contentGate.allowLocalDraft) {
+      return;
+    }
     setSeamWipeKey((k) => k + 1);
     setRoute(nextRoute);
   };
@@ -137,6 +146,7 @@ export default function App() {
   };
 
   const openStagePrep = (stageNumber: number) => {
+    if (!isStageReleased(stageNumber, contentGate)) return;
     const seed = nextSeed();
     const generated = generateStageWaveRosters(stageNumber, seed);
     setPrepSession({
@@ -152,11 +162,12 @@ export default function App() {
     squadIds: string[],
     allocations: Record<string, CharacterPreBattleAllocation>,
   ) => {
-    if (!prepSession) return;
+    if (!prepSession || !isStageReleased(prepSession.stageNumber, contentGate)) return;
     const stage = getStageByNumber(prepSession.stageNumber);
+    const activeSquadIds = filterReleasedSquad(squadIds, contentGate);
 
     setSaveData((prev) =>
-      saveStageAllocationPreset(prev, prepSession.stageNumber, squadIds, allocations),
+      saveStageAllocationPreset(prev, prepSession.stageNumber, activeSquadIds, allocations),
     );
 
     setRewardSummary(null);
@@ -164,7 +175,7 @@ export default function App() {
       mode: 'vs_ai',
       seed: prepSession.seed,
       stageNumber: prepSession.stageNumber,
-      teamACharacterIds: squadIds,
+      teamACharacterIds: activeSquadIds,
       teamBCharacterIds: prepSession.enemyWaves[0],
       teamBWaveCharacterIds: prepSession.enemyWaves,
       teamBStatScale: stage.waves[0]?.statScale ?? 1,
@@ -174,6 +185,7 @@ export default function App() {
   };
 
   const launchLocalBattle = (teamAIds: string[], teamBIds: string[]) => {
+    if (!contentGate.allowLocalDraft) return;
     const seed = nextSeed();
     setPrepSession(null);
     setRewardSummary(null);
@@ -187,6 +199,7 @@ export default function App() {
   };
 
   const launchQuickSkirmish = () => {
+    if (!contentGate.allowQuickSkirmish) return;
     const seed = nextSeed();
     setPrepSession(null);
     setRewardSummary(null);
@@ -204,14 +217,14 @@ export default function App() {
     if (winner !== 'teamA') return;
 
     const stageNumber = activeBattleSetup.stageNumber;
-    const result = recordStageVictory(saveData, stageNumber);
+    const result = recordStageVictory(saveData, stageNumber, contentGate);
     setSaveData(result.nextSave);
     setRewardSummary({
       stageNumber,
       shardsEarned: result.shardsEarned,
       firstClear: result.firstClear,
       newlyUnlockedCharacterId: result.newlyUnlockedCharacterId,
-      hasNextStage: stageNumber < STAGES.length,
+      hasNextStage: isStageReleased(stageNumber + 1, contentGate),
       earnedEmblem: result.earnedEmblem,
     });
   };
@@ -219,6 +232,7 @@ export default function App() {
   let screen = (
     <TitleScreen
       saveData={saveData}
+      contentGate={contentGate}
       onOpenCampaign={() => navigateRoute('stage_select')}
       onOpenLocalDraft={() => navigateRoute('local_draft')}
       onStartQuickSkirmish={launchQuickSkirmish}
@@ -232,6 +246,7 @@ export default function App() {
     screen = (
       <CodexScreen
         saveData={saveData}
+        contentGate={contentGate}
         onUnlockWithShards={handleUnlockWithShards}
         onBack={() => navigateRoute(codexReturnRoute)}
       />
@@ -240,6 +255,7 @@ export default function App() {
     screen = (
       <StageSelectScreen
         saveData={saveData}
+        contentGate={contentGate}
         onSelectStage={openStagePrep}
         onOpenCodex={() => openCodexFrom('stage_select')}
         onBack={() => navigateRoute('title')}
@@ -251,6 +267,7 @@ export default function App() {
         stageNumber={prepSession.stageNumber}
         enemyWaves={prepSession.enemyWaves}
         saveData={saveData}
+        contentGate={contentGate}
         onSelectPreset={handleSelectSquadPreset}
         onUpdatePreset={handleUpdateSquadPreset}
         onLaunchBattle={launchCampaignBattle}
@@ -258,7 +275,7 @@ export default function App() {
         onBack={() => navigateRoute('stage_select')}
       />
     );
-  } else if (route === 'local_draft') {
+  } else if (route === 'local_draft' && contentGate.allowLocalDraft) {
     screen = (
       <LocalDraftScreen
         onLaunchLocalBattle={launchLocalBattle}
@@ -272,6 +289,7 @@ export default function App() {
       <BattleScreen
         setup={activeBattleSetup}
         settings={saveData.settings}
+        contentGate={contentGate}
         rewardSummary={rewardSummary}
         onBattleFinished={handleBattleFinished}
         onUpdateSettings={handleUpdateSettings}
@@ -289,9 +307,11 @@ export default function App() {
           }
         }}
         onAdjustPrep={stageNum ? () => openStagePrep(stageNum) : undefined}
-        onNewDraft={isLocal ? () => navigateRoute('local_draft') : undefined}
+        onNewDraft={
+          isLocal && contentGate.allowLocalDraft ? () => navigateRoute('local_draft') : undefined
+        }
         onNextStage={
-          stageNum && stageNum < STAGES.length
+          stageNum && isStageReleased(stageNum + 1, contentGate)
             ? () => openStagePrep(stageNum + 1)
             : undefined
         }

@@ -1,3 +1,4 @@
+import { type ContentGateConfig, getContentGate } from '../../config/contentGate';
 import { getCombatantById } from '../../data/combatants';
 import { getShortName } from '../../data/displayMeta';
 import { PALETTE } from '../../data/palette';
@@ -11,6 +12,7 @@ interface InspectDrawerProps {
   unit: UnitState | null;
   teamResonance: TeamResonanceKind | null;
   showCombatNumbers?: boolean;
+  contentGate?: ContentGateConfig;
   onClose: () => void;
 }
 
@@ -30,10 +32,13 @@ export function InspectDrawer({
   unit,
   teamResonance,
   showCombatNumbers = false,
+  contentGate,
   onClose,
 }: InspectDrawerProps) {
   const avatar = useLiveAvatar(unit?.characterId ?? 'kaelen');
   if (!unit) return null;
+
+  const gate = contentGate ?? getContentGate();
 
   const def = getCombatantById(unit.characterId);
   const isAxiom = unit.faction === 'axiom';
@@ -183,8 +188,8 @@ export function InspectDrawer({
           </section>
         )}
 
-        {/* Squad Resonance */}
-        {teamResonance && (
+        {/* Team Bonus (hidden while only 4 starter heroes are active) */}
+        {teamResonance && gate.allowTeamBonusUi && (
           <section
             className="pt-4"
             style={{
@@ -194,7 +199,7 @@ export function InspectDrawer({
             }}
           >
             <h3 className="font-display mb-1" style={{ fontSize: '16px' }}>
-              Squad Resonance
+              Team Bonus
             </h3>
             <p style={{ fontSize: '14px', lineHeight: 1.45 }}>
               {RESONANCE_PLAIN[teamResonance]}

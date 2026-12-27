@@ -5,6 +5,7 @@ import {
   type UltimateCutIn,
 } from '../../app/BattleCoordinator';
 import { soundEngine } from '../../audio/SoundEngine';
+import { type ContentGateConfig, getContentGate } from '../../config/contentGate';
 import { getCharacterById } from '../../data/characters';
 import { type DialogueLine, STAGE_DIALOGUES } from '../../data/dialogues';
 import { getShortName } from '../../data/displayMeta';
@@ -63,6 +64,7 @@ export interface BattleRewardSummary {
 interface BattleScreenProps {
   setup: BattleSetup;
   settings: GameSettings;
+  contentGate?: ContentGateConfig;
   rewardSummary?: BattleRewardSummary | null;
   onBattleFinished?: (winner: TeamId, turnCount: number) => void;
   onUpdateSettings: (patch: Partial<GameSettings>) => void;
@@ -77,13 +79,13 @@ interface BattleScreenProps {
 const CHANNEL_BREAK_PLAIN: Record<ChannelBreakCondition, string> = {
   hard_cc: 'Break with Stun or Seal',
   shield_break: 'Shatter Barrier to Break',
-  cross_phase: 'Break with Cross-Phase',
-  cross_phase_or_hard_cc: 'Break with Stun or Cross-Phase',
+  cross_phase: 'Break with Crossphase',
+  cross_phase_or_hard_cc: 'Break with Stun or Crossphase',
 };
 
 const REACTION_FIRST_EXPLAINER: Record<string, string> = {
-  'PHASE FRACTURE!': 'Axiom strike shattered a Rite Sigil for bonus shockwave impact.',
-  'RESONANT COLLAPSE!': 'Rite surge detonated Vector Lock, piercing armor and delaying tempo.',
+  'CROSSPHASE: FRACTURE!': 'Axiom strike shattered a Rite Sigil for bonus shockwave impact.',
+  'CROSSPHASE: COLLAPSE!': 'Rite strike detonated Vector Lock, piercing armor and delaying tempo.',
 };
 
 /**
@@ -97,6 +99,7 @@ const REACTION_FIRST_EXPLAINER: Record<string, string> = {
 export function BattleScreen({
   setup,
   settings,
+  contentGate,
   rewardSummary,
   onBattleFinished,
   onUpdateSettings,
@@ -899,8 +902,8 @@ export function BattleScreen({
                         }}
                       >
                         {selectedTargetPreview.triggersReaction === 'phase_fracture'
-                          ? 'PHASE FRACTURE'
-                          : 'RESONANT COLLAPSE'}
+                          ? 'CROSSPHASE: FRACTURE'
+                          : 'CROSSPHASE: COLLAPSE'}
                       </span>
                     )}
 
@@ -1508,6 +1511,7 @@ export function BattleScreen({
         unit={inspectedUnit}
         teamResonance={inspectedUnit && battleState ? battleState.teams[inspectedUnit.team].resonance : null}
         showCombatNumbers={settings.showCombatNumbers}
+        contentGate={contentGate ?? getContentGate()}
         onClose={() => setInspectedUnitId(null)}
       />
 
@@ -1535,7 +1539,7 @@ export function BattleScreen({
                 {battleState.winner === 'teamA' ? 'Operation Cleared' : 'Squad Defeated'}
               </div>
               <h2 className="font-display mt-1" style={{ fontSize: '30px' }}>
-                {battleState.winner === 'teamA' ? 'Victory' : 'Regroup at Safehouse'}
+                {battleState.winner === 'teamA' ? 'Victory' : 'Defeat'}
               </h2>
             </div>
 
@@ -1599,7 +1603,7 @@ export function BattleScreen({
                     borderRadius: '3px',
                   }}
                 >
-                  Safehouse Prep
+                  Safehouse
                 </button>
               )}
 

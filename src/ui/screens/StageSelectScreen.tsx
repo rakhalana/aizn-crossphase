@@ -1,5 +1,11 @@
 import { useMemo, useState } from 'react';
 import { soundEngine } from '../../audio/SoundEngine';
+import {
+  type ContentGateConfig,
+  filterReleasedStages,
+  getContentGate,
+  isHeroReleased,
+} from '../../config/contentGate';
 import { CHARACTERS_BY_ID } from '../../data/characters';
 import { getShortName } from '../../data/displayMeta';
 import { PALETTE } from '../../data/palette';
@@ -9,6 +15,7 @@ import { ShardIcon } from '../icons/GameIcons';
 
 interface StageSelectScreenProps {
   saveData: SaveData;
+  contentGate?: ContentGateConfig;
   onSelectStage: (stageNumber: number) => void;
   onOpenCodex: () => void;
   onBack: () => void;
@@ -16,48 +23,54 @@ interface StageSelectScreenProps {
 
 /**
  * Illustrated SVG node coordinates across the Zero-Meridian Map split by Cinder Canal.
- * North-west bank: Axiom districts; South-east bank: Rite parishes; Center: Severed Meridian.
+ * Node labels use each stage's canonical name from stages.ts (1 place = 1 name).
  */
-const MAP_NODES: Record<number, { x: number; y: number; district: string; bank: 'axiom' | 'rite' | 'seam' }> = {
-  1: { x: 145, y: 150, district: 'Calibration Yard', bank: 'axiom' },
-  2: { x: 255, y: 315, district: 'St. Jude Cloister', bank: 'rite' },
-  3: { x: 385, y: 370, district: 'Tribunal Court', bank: 'rite' },
-  4: { x: 350, y: 130, district: 'Relay Overpass', bank: 'axiom' },
-  5: { x: 525, y: 345, district: 'Effigy Gallery', bank: 'rite' },
-  6: { x: 560, y: 145, district: 'Artillery Quay', bank: 'axiom' },
-  7: { x: 690, y: 245, district: 'Severed Locks', bank: 'seam' },
-  8: { x: 825, y: 215, district: 'Zero-Meridian Core', bank: 'seam' },
+const MAP_NODES: Record<number, { x: number; y: number; bank: 'axiom' | 'rite' | 'seam' }> = {
+  1: { x: 145, y: 150, bank: 'axiom' },
+  2: { x: 255, y: 315, bank: 'axiom' },
+  3: { x: 385, y: 370, bank: 'rite' },
+  4: { x: 350, y: 130, bank: 'axiom' },
+  5: { x: 525, y: 345, bank: 'rite' },
+  6: { x: 560, y: 145, bank: 'seam' },
+  7: { x: 690, y: 245, bank: 'seam' },
+  8: { x: 825, y: 215, bank: 'seam' },
 };
 
 /**
  * Zero-Meridian City Map Stage Select (hud-language.md & REQ-INFO-005):
- * - Illustrated SVG canal map linking all 8 stages across Axiom north & Rite south banks.
- * - Single clean right-hand Mission Sheet (zero "Scale 80%", "W1: 3", or "4 AP" raw jargon).
+ * - Illustrated SVG canal map showing only released stages via contentGate.
+ * - Single clean right-hand Mission Sheet with unified stage and Safehouse names.
  */
 export function StageSelectScreen({
   saveData,
+  contentGate,
   onSelectStage,
   onOpenCodex,
   onBack,
 }: StageSelectScreenProps) {
+  const gate = useMemo(() => contentGate ?? getContentGate(), [contentGate]);
+  const visibleStages = useMemo(() => filterReleasedStages(STAGES, gate), [gate]);
+
   const highestUnlocked = useMemo(() => {
-    let maxStage = 1;
-    for (const s of STAGES) {
+    let maxStage = visibleStages[0]?.stageNumber ?? 1;
+    const maxVisible = visibleStages[visibleStages.length - 1]?.stageNumber ?? 1;
+    for (const s of visibleStages) {
       if ((saveData.clearedStages[s.stageNumber] ?? 0) > 0) {
-        maxStage = Math.max(maxStage, Math.min(STAGES.length, s.stageNumber + 1));
+        maxStage = Math.max(maxStage, Math.min(maxVisible, s.stageNumber + 1));
       }
     }
     return maxStage;
-  }, [saveData.clearedStages]);
+  }, [saveData.clearedStages, visibleStages]);
 
   const [selectedNumber, setSelectedNumber] = useState<number>(highestUnlocked);
   const selectedStage =
-    STAGES.find((s) => s.stageNumber === selectedNumber) ?? STAGES[0];
+    visibleStages.find((s) => s.stageNumber === selectedNumber) ?? visibleStages[0] ?? STAGES[0];
   const selectedClears = saveData.clearedStages[selectedStage.stageNumber] ?? 0;
   const isSelectedUnlocked = selectedStage.stageNumber <= highestUnlocked;
-  const unlockChar = selectedStage.firstClearUnlockId
-    ? CHARACTERS_BY_ID[selectedStage.firstClearUnlockId]
-    : null;
+  const unlockChar =
+    selectedStage.firstClearUnlockId && isHeroReleased(selectedStage.firstClearUnlockId, gate)
+      ? CHARACTERS_BY_ID[selectedStage.firstClearUnlockId]
+      : null;
   const waveCount = selectedStage.waves.length;
 
   return (
@@ -203,11 +216,12 @@ export function StageSelectScreen({
               CINDER CANAL
             </text>
 
-            {/* Route Connections Between Stages */}
-            {STAGES.slice(0, -1).map((stage) => {
+            {/* Route Connections Between Released Stages */}
+            {visibleStages.slice(0, -1).map((stage, idx) => {
+              const nextStage = visibleStages[idx + 1];
               const from = MAP_NODES[stage.stageNumber];
-              const to = MAP_NODES[stage.stageNumber + 1];
-              const unlocked = stage.stageNumber + 1 <= highestUnlocked;
+              const to = MAP_NODES[nextStage.stageNumber];
+              const unlocked = nextStage.stageNumber <= highestUnlocked;
               return (
                 <line
                   key={`link-${stage.stageNumber}`}
@@ -222,12 +236,12 @@ export function StageSelectScreen({
               );
             })}
 
-            {/* Interactive 8 Stage Map Pins */}
-            {STAGES.map((stage) => {
+            {/* Interactive Released Stage Map Pins */}
+            {visibleStages.map((stage) => {
               const node = MAP_NODES[stage.stageNumber];
               const cleared = (saveData.clearedStages[stage.stageNumber] ?? 0) > 0;
               const unlocked = stage.stageNumber <= highestUnlocked;
-              const isSelected = stage.stageNumber === selectedNumber;
+              const isSelected = stage.stageNumber === selectedStage.stageNumber;
               const isBoss = stage.stageNumber === 3 || stage.stageNumber === 6 || stage.stageNumber === 8;
 
               const fill = !unlocked
@@ -286,7 +300,7 @@ export function StageSelectScreen({
                     fontFamily="Barlow Semi Condensed, sans-serif"
                     fontWeight="700"
                   >
-                    {node.district}
+                    {stage.name}
                   </text>
                 </g>
               );
@@ -308,7 +322,7 @@ export function StageSelectScreen({
                 className="font-mono-num font-semibold uppercase"
                 style={{ fontSize: '14px', color: PALETTE.axiom.teal }}
               >
-                Stage {selectedStage.stageNumber} of {STAGES.length}
+                Stage {selectedStage.stageNumber} of {visibleStages.length}
               </span>
               <span
                 className="font-semibold"
@@ -376,7 +390,7 @@ export function StageSelectScreen({
                   ? 'Siege Colossus raises an armored barrier while charging. Bring a shield breaker.'
                   : selectedStage.stageNumber === 8
                     ? 'Destroy flanking Relays to drop the Archon ward and trigger Cross-Phase breaks.'
-                    : 'Prepare your four-person squad and select field modules at the Seam Safehouse before deploying.'}
+                    : 'Prepare your four-person squad and select builds at the Safehouse before deploying.'}
             </p>
           </div>
 
@@ -399,7 +413,7 @@ export function StageSelectScreen({
                 cursor: isSelectedUnlocked ? 'pointer' : 'not-allowed',
               }}
             >
-              {isSelectedUnlocked ? 'Enter Seam Safehouse' : `Clear Stage ${selectedStage.stageNumber - 1} First`}
+              {isSelectedUnlocked ? 'Enter Safehouse' : `Clear Stage ${selectedStage.stageNumber - 1} First`}
             </button>
           </div>
         </aside>

@@ -1,5 +1,11 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { soundEngine } from '../../audio/SoundEngine';
+import {
+  type ContentGateConfig,
+  filterReleasedHeroes,
+  filterReleasedSquad,
+  getContentGate,
+} from '../../config/contentGate';
 import { CHARACTER_LIST, getCharacterById } from '../../data/characters';
 import { getCombatantById } from '../../data/combatants';
 import { getShortName } from '../../data/displayMeta';
@@ -36,6 +42,7 @@ interface PreBattlePrepScreenProps {
   stageNumber: number;
   enemyWaves: string[][];
   saveData: SaveData;
+  contentGate?: ContentGateConfig;
   onSelectPreset: (presetIndex: number) => void;
   onUpdatePreset: (presetIndex: number, patch: { name?: string; squadIds?: string[] }) => void;
   onLaunchBattle: (
@@ -94,6 +101,7 @@ export function PreBattlePrepScreen({
   stageNumber,
   enemyWaves,
   saveData,
+  contentGate,
   onSelectPreset,
   onUpdatePreset,
   onLaunchBattle,
@@ -102,13 +110,18 @@ export function PreBattlePrepScreen({
 }: PreBattlePrepScreenProps) {
   useAvatarSync();
 
+  const gate = useMemo(() => contentGate ?? getContentGate(), [contentGate]);
   const stage = getStageByNumber(stageNumber);
   const budget = stage.allocationPoints;
   const showNumbers = saveData.settings.showCombatNumbers;
 
   const unlockedChars = useMemo(
-    () => CHARACTER_LIST.filter((c) => saveData.unlockedCharacterIds.includes(c.id)),
-    [saveData.unlockedCharacterIds],
+    () =>
+      filterReleasedHeroes(
+        CHARACTER_LIST.filter((c) => saveData.unlockedCharacterIds.includes(c.id)),
+        gate,
+      ),
+    [saveData.unlockedCharacterIds, gate],
   );
 
   const activePresetIndex = Math.max(
@@ -120,7 +133,10 @@ export function PreBattlePrepScreen({
     name: `Team ${activePresetIndex + 1}`,
     squadIds: unlockedChars.slice(0, 4).map((c) => c.id),
   };
-  const squadIds = activePreset.squadIds;
+  const squadIds = useMemo(
+    () => filterReleasedSquad(activePreset.squadIds, gate),
+    [activePreset.squadIds, gate],
+  );
 
   // Field Modules always start reset for each level/stage
   const [allocations, setAllocations] = useState<Record<string, CharacterPreBattleAllocation>>({});
@@ -399,7 +415,7 @@ export function PreBattlePrepScreen({
             />
             <div className="min-w-0">
               <div className="flex items-center gap-1.5">
-                {editingName ? (
+                {gate.allowSquadPresets && editingName ? (
                   <input
                     type="text"
                     value={nameDraft}
@@ -432,21 +448,23 @@ export function PreBattlePrepScreen({
                         color: PALETTE.crossphase.white,
                       }}
                     >
-                      {activePreset.name}
+                      {gate.allowSquadPresets ? activePreset.name : 'Safehouse'}
                     </h1>
-                    <button
-                      type="button"
-                      onClick={() => {
-                        soundEngine.playAxiomClick();
-                        setNameDraft(activePreset.name);
-                        setEditingName(true);
-                      }}
-                      aria-label="Rename team"
-                      className="tap-target inline-flex items-center justify-center p-1 opacity-80 hover:opacity-100 transition-opacity"
-                      style={{ color: PALETTE.crossphase.white, minWidth: '34px', minHeight: '34px' }}
-                    >
-                      <EditPencilIcon size={15} />
-                    </button>
+                    {gate.allowSquadPresets && (
+                      <button
+                        type="button"
+                        onClick={() => {
+                          soundEngine.playAxiomClick();
+                          setNameDraft(activePreset.name);
+                          setEditingName(true);
+                        }}
+                        aria-label="Rename team"
+                        className="tap-target inline-flex items-center justify-center p-1 opacity-80 hover:opacity-100 transition-opacity"
+                        style={{ color: PALETTE.crossphase.white, minWidth: '34px', minHeight: '34px' }}
+                      >
+                        <EditPencilIcon size={15} />
+                      </button>
+                    )}
                   </>
                 )}
               </div>
@@ -462,46 +480,48 @@ export function PreBattlePrepScreen({
             </div>
           </div>
 
-          {/* Top-Center: Numbered Team Preset Strip (01 - 06) */}
-          <nav
-            aria-label="Team Presets"
-            className="hidden md:flex items-center gap-1 lg:gap-2"
-          >
-            {saveData.squadPresets.map((preset, idx) => {
-              const isActive = idx === activePresetIndex;
-              const numLabel = `0${idx + 1}`;
-              return (
-                <button
-                  key={preset.id}
-                  type="button"
-                  onClick={() => {
-                    soundEngine.playAxiomClick();
-                    onSelectPreset(idx);
-                  }}
-                  aria-current={isActive ? 'true' : undefined}
-                  aria-label={`${preset.name} (Preset ${numLabel})`}
-                  className="tap-target relative inline-flex items-center justify-center gap-1 px-3 py-1.5 font-mono-num transition-opacity"
-                  style={{
-                    fontSize: isActive ? 'clamp(18px, 2.3vh, 22px)' : 'clamp(15px, 1.9vh, 18px)',
-                    fontWeight: isActive ? 600 : 500,
-                    color: isActive ? PALETTE.crossphase.white : 'rgba(244, 240, 232, 0.54)',
-                    borderBottom: isActive
-                      ? `2.5px solid ${PALETTE.crossphase.white}`
-                      : '2.5px solid transparent',
-                  }}
-                >
-                  {isActive && (
-                    <span
-                      className="inline-block h-2 w-2 rotate-45"
-                      style={{ backgroundColor: PALETTE.crossphase.seam }}
-                      aria-hidden="true"
-                    />
-                  )}
-                  <span className="hud-text-shadow">{numLabel}</span>
-                </button>
-              );
-            })}
-          </nav>
+          {/* Top-Center: Numbered Team Preset Strip (01 - 06), hidden while squad <= 4 */}
+          {gate.allowSquadPresets && (
+            <nav
+              aria-label="Team Presets"
+              className="hidden md:flex items-center gap-1 lg:gap-2"
+            >
+              {saveData.squadPresets.map((preset, idx) => {
+                const isActive = idx === activePresetIndex;
+                const numLabel = `0${idx + 1}`;
+                return (
+                  <button
+                    key={preset.id}
+                    type="button"
+                    onClick={() => {
+                      soundEngine.playAxiomClick();
+                      onSelectPreset(idx);
+                    }}
+                    aria-current={isActive ? 'true' : undefined}
+                    aria-label={`${preset.name} (Preset ${numLabel})`}
+                    className="tap-target relative inline-flex items-center justify-center gap-1 px-3 py-1.5 font-mono-num transition-opacity"
+                    style={{
+                      fontSize: isActive ? 'clamp(18px, 2.3vh, 22px)' : 'clamp(15px, 1.9vh, 18px)',
+                      fontWeight: isActive ? 600 : 500,
+                      color: isActive ? PALETTE.crossphase.white : 'rgba(244, 240, 232, 0.54)',
+                      borderBottom: isActive
+                        ? `2.5px solid ${PALETTE.crossphase.white}`
+                        : '2.5px solid transparent',
+                    }}
+                  >
+                    {isActive && (
+                      <span
+                        className="inline-block h-2 w-2 rotate-45"
+                        style={{ backgroundColor: PALETTE.crossphase.seam }}
+                        aria-hidden="true"
+                      />
+                    )}
+                    <span className="hud-text-shadow">{numLabel}</span>
+                  </button>
+                );
+              })}
+            </nav>
+          )}
 
           {/* Top-Right: Compact Codex + Close X (Return to Map) */}
           <div className="flex items-center gap-2 shrink-0">
@@ -537,39 +557,41 @@ export function PreBattlePrepScreen({
         </header>
 
         {/* Compact Mobile Preset Strip (visible below md breakpoint) */}
-        <nav
-          aria-label="Team Presets"
-          className="pointer-events-auto flex md:hidden items-center justify-center gap-1 pt-1"
-        >
-          {saveData.squadPresets.map((preset, idx) => {
-            const isActive = idx === activePresetIndex;
-            return (
-              <button
-                key={preset.id}
-                type="button"
-                onClick={() => {
-                  soundEngine.playAxiomClick();
-                  onSelectPreset(idx);
-                }}
-                aria-current={isActive ? 'true' : undefined}
-                className="tap-target px-2.5 py-1 font-mono-num"
-                style={{
-                  fontSize: '14px',
-                  fontWeight: isActive ? 600 : 500,
-                  color: isActive ? PALETTE.crossphase.white : 'rgba(244, 240, 232, 0.56)',
-                  borderBottom: isActive
-                    ? `2px solid ${PALETTE.crossphase.seam}`
-                    : '2px solid transparent',
-                }}
-              >
-                0{idx + 1}
-              </button>
-            );
-          })}
-        </nav>
+        {gate.allowSquadPresets && (
+          <nav
+            aria-label="Team Presets"
+            className="pointer-events-auto flex md:hidden items-center justify-center gap-1 pt-1"
+          >
+            {saveData.squadPresets.map((preset, idx) => {
+              const isActive = idx === activePresetIndex;
+              return (
+                <button
+                  key={preset.id}
+                  type="button"
+                  onClick={() => {
+                    soundEngine.playAxiomClick();
+                    onSelectPreset(idx);
+                  }}
+                  aria-current={isActive ? 'true' : undefined}
+                  className="tap-target px-2.5 py-1 font-mono-num"
+                  style={{
+                    fontSize: '14px',
+                    fontWeight: isActive ? 600 : 500,
+                    color: isActive ? PALETTE.crossphase.white : 'rgba(244, 240, 232, 0.56)',
+                    borderBottom: isActive
+                      ? `2px solid ${PALETTE.crossphase.seam}`
+                      : '2px solid transparent',
+                  }}
+                >
+                  0{idx + 1}
+                </button>
+              );
+            })}
+          </nav>
+        )}
 
         {/* Mid-Edge Preset Cycle Arrows (visible on clean overview stage) */}
-        {drawerMode === 'none' && (
+        {gate.allowSquadPresets && drawerMode === 'none' && (
           <>
             <button
               type="button"
@@ -640,38 +662,44 @@ export function PreBattlePrepScreen({
                 fontSize: '14px',
               }}
             >
-              <span style={{ color: PALETTE.crossphase.seam, fontWeight: 600 }}>
-                {resonanceLabel}
-              </span>
-              <span style={{ color: 'rgba(244, 240, 232, 0.45)' }}>|</span>
+              {gate.allowTeamBonusUi && (
+                <>
+                  <span style={{ color: PALETTE.crossphase.seam, fontWeight: 600 }}>
+                    {resonanceLabel}
+                  </span>
+                  <span style={{ color: 'rgba(244, 240, 232, 0.45)' }}>|</span>
+                </>
+              )}
               <span style={{ color: PALETTE.rite.bronzeLight }}>
                 {enemyWaves.length === 1 ? '1 Wave' : `${enemyWaves.length} Waves`}
               </span>
             </button>
           </div>
 
-          {/* Bottom-Right: Clean Pill Controls (Quick Edit, Field Modules, Deploy) */}
+          {/* Bottom-Right: Clean Pill Controls (Quick Edit, Build Modules, Deploy) */}
           {drawerMode === 'none' && (
             <div className="flex items-center gap-2.5 sm:gap-3">
-              <button
-                type="button"
-                onClick={() => {
-                  soundEngine.playAxiomClick();
-                  setIntelOpen(false);
-                  setDrawerMode('quick_team');
-                }}
-                className="tap-target inline-flex items-center gap-2 px-5 py-2.5 font-semibold transition-transform hover:-translate-y-0.5"
-                style={{
-                  fontSize: 'clamp(14px, 1.75vh, 16px)',
-                  backgroundColor: PALETTE.axiom.porcelain,
-                  color: PALETTE.axiom.graphite,
-                  borderRadius: '9999px',
-                  boxShadow: '0 4px 16px rgba(10, 9, 18, 0.4)',
-                }}
-              >
-                <SquadSwapIcon size={17} color={PALETTE.axiom.graphite} />
-                <span>Quick Edit</span>
-              </button>
+              {gate.allowSquadPresets && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    soundEngine.playAxiomClick();
+                    setIntelOpen(false);
+                    setDrawerMode('quick_team');
+                  }}
+                  className="tap-target inline-flex items-center gap-2 px-5 py-2.5 font-semibold transition-transform hover:-translate-y-0.5"
+                  style={{
+                    fontSize: 'clamp(14px, 1.75vh, 16px)',
+                    backgroundColor: PALETTE.axiom.porcelain,
+                    color: PALETTE.axiom.graphite,
+                    borderRadius: '9999px',
+                    boxShadow: '0 4px 16px rgba(10, 9, 18, 0.4)',
+                  }}
+                >
+                  <SquadSwapIcon size={17} color={PALETTE.axiom.graphite} />
+                  <span>Quick Edit</span>
+                </button>
+              )}
 
               <button
                 type="button"
@@ -753,7 +781,7 @@ export function PreBattlePrepScreen({
         />
       )}
 
-      {drawerMode === 'quick_team' && (
+      {gate.allowSquadPresets && drawerMode === 'quick_team' && (
         <QuickTeamDrawer
           presetName={activePreset.name}
           squadIds={squadIds}
