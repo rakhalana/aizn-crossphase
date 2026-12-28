@@ -22,8 +22,9 @@ import {
 } from '../saveStore';
 
 describe('Campaign Save Store v3, Migration & Story Progression', () => {
-  it('initializes v3 defaults (showCombatNumbers ON, Kaelen starter) and unlocks Sera/Lyra+Dante via Stages 1-2', () => {
+  it('initializes v3 defaults (showCombatNumbers ON, Kaelen starter), respects Golden Stage 1 gate, and unlocks Sera/Lyra+Dante when released', () => {
     const defaultGate = resolveContentGate({ isDev: false, search: '' });
+    const fullGate = resolveContentGate({ unlockAll: true });
     const initial = createDefaultSaveData();
     expect(initial.version).toBe(3);
     expect(initial.unlockedCharacterIds).toEqual(['kaelen']);
@@ -34,29 +35,38 @@ describe('Campaign Save Store v3, Migration & Story Progression', () => {
     expect(initial.settings.reducedFx).toBe(false);
     expect(initial.settings.language).toBe('id');
 
-    // Stage 1 first clear unlocks Sera + grants Shards & XP
-    const first = recordStageVictory(initial, 1, defaultGate, {
+    // Under default Golden Stage 1 gate, Sera stays gated until released
+    const gatedFirst = recordStageVictory(initial, 1, defaultGate, {
       allyKoCount: 0,
       playerTurnsElapsed: 4,
       reactionsTriggered: 0,
       seamShellsBroken: 0,
       channelsBroken: 0,
     });
-    expect(first.firstClear).toBe(true);
-    expect(first.shardsEarned).toBe(40);
-    expect(first.starsEarned).toBe(3);
+    expect(gatedFirst.firstClear).toBe(true);
+    expect(gatedFirst.shardsEarned).toBe(40);
+    expect(gatedFirst.starsEarned).toBe(3);
+    expect(gatedFirst.newlyUnlockedCharacterIds).toEqual([]);
+    expect(gatedFirst.nextSave.heroProgress.kaelen.level).toBeGreaterThanOrEqual(2);
+    expect(gatedFirst.nextSave.stageStars[1]).toBe(3);
+
+    // When Babak I heroes are released, Stage 1 unlocks Sera and Stage 2 unlocks Lyra + Dante Marlowe
+    const first = recordStageVictory(initial, 1, fullGate, {
+      allyKoCount: 0,
+      playerTurnsElapsed: 4,
+      reactionsTriggered: 0,
+      seamShellsBroken: 0,
+      channelsBroken: 0,
+    });
     expect(first.newlyUnlockedCharacterIds).toEqual(['sera']);
     expect(first.nextSave.unlockedCharacterIds).toContain('sera');
-    expect(first.nextSave.heroProgress.kaelen.level).toBeGreaterThanOrEqual(2);
-    expect(first.nextSave.stageStars[1]).toBe(3);
 
-    // Stage 2 first clear unlocks BOTH Lyra and Dante Marlowe
-    const stage2 = recordStageVictory(first.nextSave, 2, defaultGate);
+    const stage2 = recordStageVictory(first.nextSave, 2, fullGate);
     expect(stage2.newlyUnlockedCharacterIds).toEqual(['lyra', 'dante']);
     expect(stage2.nextSave.unlockedCharacterIds).toEqual(['kaelen', 'sera', 'lyra', 'dante']);
 
     // Stage 1 replay yields repeatClearShards without duplicate unlocks
-    const replay = recordStageVictory(stage2.nextSave, 1, defaultGate);
+    const replay = recordStageVictory(stage2.nextSave, 1, fullGate);
     expect(replay.firstClear).toBe(false);
     expect(replay.shardsEarned).toBe(15);
     expect(replay.newlyUnlockedCharacterIds).toEqual([]);
@@ -96,9 +106,32 @@ describe('Campaign Save Store v3, Migration & Story Progression', () => {
     expect(migrated.zeroMeridianEmblem).toBe(true);
     // Migrating v2 -> v3 upgrades default showCombatNumbers to true (GAP-05)
     expect(migrated.settings.showCombatNumbers).toBe(true);
+    expect(migrated.settings.reduceFlash).toBe(false);
     expect(migrated.settings.speedMultiplier).toBe(2);
     expect(migrated.settings.quality).toBe('low');
     expect(migrated.settings.language).toBe('id');
+  });
+
+  it('defaults reduceFlash to false when hydrating a v3 save that omits the field', () => {
+    const partialV3 = {
+      version: 3,
+      unlockedCharacterIds: ['kaelen'],
+      clearedStages: { 1: 1 },
+      settings: {
+        speedMultiplier: 1,
+        sfxVolume: 0.65,
+        bgmVolume: 0.36,
+        muted: false,
+        bgmMuted: false,
+        quality: 'standard',
+        showCombatNumbers: true,
+        reducedFx: false,
+        language: 'id',
+      },
+    };
+    const hydrated = hydrateSaveData(partialV3);
+    expect(hydrated.version).toBe(3);
+    expect(hydrated.settings.reduceFlash).toBe(false);
   });
 
   it('supports Export/Import JSON, permanent hero level cap/Overdrive/build progression, and Stage 10 Emblem', () => {

@@ -14,6 +14,7 @@ import { getShortName } from '../../data/displayMeta';
 import { DOMAIN_META } from '../../data/domains';
 import { PALETTE } from '../../data/palette';
 import { getStageByNumber } from '../../data/stages';
+import { resolveActiveTutorialHint } from '../../data/tutorial';
 import {
   getEffectiveSkill,
   getValidTargetIds,
@@ -71,6 +72,8 @@ export interface BattleRewardSummary {
 interface BattleScreenProps {
   setup: BattleSetup;
   settings: GameSettings;
+  tutorialFlags?: Readonly<Record<string, boolean>>;
+  onMarkTutorialSeen?: (flagId: string) => void;
   contentGate?: ContentGateConfig;
   rewardSummary?: BattleRewardSummary | null;
   onBattleFinished?: (winner: TeamId, turnCount: number, summary?: BattleResultSummary) => void;
@@ -107,6 +110,8 @@ const REACTION_FIRST_EXPLAINER: Record<string, string> = {
 export function BattleScreen({
   setup,
   settings,
+  tutorialFlags,
+  onMarkTutorialSeen,
   contentGate,
   rewardSummary,
   onBattleFinished,
@@ -164,6 +169,16 @@ export function BattleScreen({
   const selectedTargetIdRef = useRef<string | null>(null);
   const canDirectTapRef = useRef(false);
   const executeActionRef = useRef<() => void>(() => {});
+
+  const activeTutorialHint = useMemo(
+    () =>
+      resolveActiveTutorialHint(
+        setup.stageNumber,
+        battleState,
+        tutorialFlags ?? {},
+      ),
+    [setup.stageNumber, battleState, tutorialFlags],
+  );
 
   // Initialize ArenaScene, CutsceneDirector & BattleCoordinator
   useEffect(() => {
@@ -1154,6 +1169,72 @@ export function BattleScreen({
           </p>
         </div>
       )}
+
+      {/* Non-Blocking Staged Tutorial T0 Strip (Stage 1 -> Stage 2 -> Stage 3) */}
+      {activeTutorialHint &&
+        dialoguePhase === null &&
+        !midBattleBark &&
+        !reactionBanner &&
+        !(kaelenOverlay?.active && kaelenOverlay.actionKind === 'ultimate') && (
+          <aside
+            aria-label={settings.language === 'en' ? 'Tactical Hint' : 'Panduan Taktis'}
+            className="pointer-events-auto fixed top-16 right-4 lg:right-6 z-25 max-w-[340px] px-4 py-2.5"
+            style={{
+              backgroundColor: 'rgba(20, 19, 30, 0.90)',
+              borderLeft: `3px solid ${
+                activeTutorialHint.accent === 'axiom'
+                  ? PALETTE.axiom.tealLight
+                  : activeTutorialHint.accent === 'rite'
+                    ? PALETTE.rite.bronzeLight
+                    : PALETTE.crossphase.seam
+              }`,
+              boxShadow: '0 6px 18px rgba(10, 9, 18, 0.55)',
+            }}
+          >
+            <div className="flex items-start justify-between gap-3">
+              <div
+                className="font-display tracking-wide"
+                style={{
+                  fontSize: '14px',
+                  color:
+                    activeTutorialHint.accent === 'axiom'
+                      ? PALETTE.axiom.tealLight
+                      : activeTutorialHint.accent === 'rite'
+                        ? PALETTE.rite.bronzeLight
+                        : PALETTE.crossphase.seam,
+                }}
+              >
+                {settings.language === 'en'
+                  ? activeTutorialHint.titleEn
+                  : activeTutorialHint.titleId}
+              </div>
+              <button
+                type="button"
+                onClick={() => {
+                  soundEngine.playAxiomClick();
+                  onMarkTutorialSeen?.(activeTutorialHint.id);
+                }}
+                className="shrink-0 px-2 py-0.5 font-semibold uppercase tracking-wider transition-opacity opacity-80 hover:opacity-100"
+                style={{
+                  fontSize: '12px',
+                  minHeight: '28px',
+                  color: PALETTE.crossphase.white,
+                  border: `1px solid ${PALETTE.axiom.hairline}`,
+                }}
+              >
+                {settings.language === 'en' ? 'Got it' : 'Mengerti'}
+              </button>
+            </div>
+            <p
+              className="mt-1 leading-snug"
+              style={{ fontSize: '13px', color: PALETTE.crossphase.white }}
+            >
+              {settings.language === 'en'
+                ? activeTutorialHint.bodyEn
+                : activeTutorialHint.bodyId}
+            </p>
+          </aside>
+        )}
 
       {/* Frameless HSR-Primary + P5-Accents Battle HUD (hidden cleanly during cutscenes & Kaelen Ultimate!) */}
       {battleState && dialoguePhase === null && !(kaelenOverlay?.active && kaelenOverlay.actionKind === 'ultimate') && (

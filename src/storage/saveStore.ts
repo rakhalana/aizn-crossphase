@@ -470,6 +470,19 @@ export function importSaveJson(
   }
 }
 
+export function markTutorialFlag(save: SaveData, flagId: string): SaveData {
+  if (!flagId || save.tutorialFlags[flagId]) return save;
+  const nextSave: SaveData = {
+    ...save,
+    tutorialFlags: {
+      ...save.tutorialFlags,
+      [flagId]: true,
+    },
+  };
+  persistSaveData(nextSave);
+  return nextSave;
+}
+
 export function setActiveSquadPreset(save: SaveData, presetIndex: number): SaveData {
   const clamped = Math.max(0, Math.min(SQUAD_PRESET_COUNT - 1, Math.floor(presetIndex)));
   const active = save.squadPresets[clamped];

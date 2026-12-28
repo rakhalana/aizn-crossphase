@@ -6,8 +6,8 @@ import { STAGES } from '../data/stages';
  * Unreleased heroes, stages, and modes stay hidden from player UI while
  * save data for those items remains intact in storage.
  */
-export const RELEASED_HERO_IDS: readonly string[] = ['kaelen', 'sera', 'lyra', 'dante'];
-export const RELEASED_STAGE_NUMBERS: readonly number[] = [1, 2, 3];
+export const RELEASED_HERO_IDS: readonly string[] = ['kaelen'];
+export const RELEASED_STAGE_NUMBERS: readonly number[] = [1];
 
 export interface ContentGateConfig {
   unlockAll: boolean;

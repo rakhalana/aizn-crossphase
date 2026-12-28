@@ -19,6 +19,7 @@ import {
   createDefaultSaveData,
   type GameSettings,
   loadSaveData,
+  markTutorialFlag,
   persistSaveData,
   recordStageVictory,
   type SaveData,
@@ -253,6 +254,10 @@ export default function App() {
     navigateRoute('battle');
   };
 
+  const handleMarkTutorialSeen = (flagId: string) => {
+    setSaveData((prev) => markTutorialFlag(prev, flagId));
+  };
+
   const handleBattleFinished = (
     winner: TeamId,
     _turnCount: number,
@@ -345,6 +350,8 @@ export default function App() {
       <BattleScreen
         setup={activeBattleSetup}
         settings={saveData.settings}
+        tutorialFlags={saveData.tutorialFlags}
+        onMarkTutorialSeen={handleMarkTutorialSeen}
         contentGate={contentGate}
         rewardSummary={rewardSummary}
         onBattleFinished={handleBattleFinished}

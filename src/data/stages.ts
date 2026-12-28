@@ -302,6 +302,8 @@ export const STAGES: StageDefinition[] = [
   },
 ];
 
+export const ARC1_FINAL_STAGE_NUMBER = STAGES[STAGES.length - 1].stageNumber;
+
 export function getStageByNumber(stageNumber: number): StageDefinition {
   const stage = STAGES.find((s) => s.stageNumber === stageNumber);
   if (!stage) {

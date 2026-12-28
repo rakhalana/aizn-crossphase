@@ -16,7 +16,7 @@ import {
 } from '../contentGate';
 
 describe('Content Gate & Terminology Contract', () => {
-  it('defaults to the 4 Arc 1 Vertical Slice heroes and Stages 1-3 while hiding unreleased modes', () => {
+  it('defaults to Golden Stage 1 (Kaelen solo & Stage 1) while hiding unreleased heroes, stages, and modes', () => {
     const gate = resolveContentGate({ isDev: false, search: '' });
 
     expect(gate.unlockAll).toBe(false);
@@ -28,15 +28,13 @@ describe('Content Gate & Terminology Contract', () => {
     expect(gate.allowTeamBonusUi).toBe(false);
     expect(gate.allowShardHeroUnlock).toBe(false);
 
-    expect(filterReleasedHeroes(CHARACTER_LIST, gate).map((c) => c.id)).toEqual([
-      'kaelen',
-      'sera',
-      'lyra',
-      'dante',
-    ]);
-    expect(filterReleasedStages(STAGES, gate).map((s) => s.stageNumber)).toEqual([1, 2, 3]);
+    expect(filterReleasedHeroes(CHARACTER_LIST, gate).map((c) => c.id)).toEqual(['kaelen']);
+    expect(filterReleasedStages(STAGES, gate).map((s) => s.stageNumber)).toEqual([1]);
+    expect(isHeroReleased('kaelen', gate)).toBe(true);
+    expect(isHeroReleased('sera', gate)).toBe(false);
     expect(isHeroReleased('isolde', gate)).toBe(false);
-    expect(isStageReleased(3, gate)).toBe(true);
+    expect(isStageReleased(1, gate)).toBe(true);
+    expect(isStageReleased(2, gate)).toBe(false);
     expect(isStageReleased(4, gate)).toBe(false);
   });
 
@@ -60,12 +58,13 @@ describe('Content Gate & Terminology Contract', () => {
     const savedSquad = ['kaelen', 'isolde', 'lyra', 'malakor'];
     const filtered = filterReleasedSquad(savedSquad, gate);
 
-    expect(filtered).toEqual(['kaelen', 'lyra', 'sera', 'dante']);
+    expect(filtered).toEqual(['kaelen']);
     expect(savedSquad).toEqual(['kaelen', 'isolde', 'lyra', 'malakor']);
 
-    // Respects maxSlots for fixed solo/duo Stage 1-2 squads
-    expect(filterReleasedSquad(['kaelen'], gate, 1)).toEqual(['kaelen']);
-    expect(filterReleasedSquad(['kaelen', 'sera'], gate, 2)).toEqual(['kaelen', 'sera']);
+    // Respects maxSlots and full roster when unlockAll is active
+    const devGate = resolveContentGate({ isDev: true, search: '?unlockAll=1' });
+    expect(filterReleasedSquad(['kaelen'], devGate, 1)).toEqual(['kaelen']);
+    expect(filterReleasedSquad(['kaelen', 'sera'], devGate, 2)).toEqual(['kaelen', 'sera']);
   });
 
   it('enforces official Flux domain, Dante Marlowe, and 10-stage Arc 1 structure', () => {
