@@ -26,6 +26,7 @@ export function createKaelenBlockyHero(enableOutlines = true): BlockyHeroRigInst
     groundFeetToFloor: (floorY = 0) => rig.groundFeetToFloor(floorY),
     getHeadWorldPosition: (out = new THREE.Vector3()) => rig.getHeadWorldPosition(out),
     getMuzzleWorldPosition: (out = new THREE.Vector3()) => rig.getMuzzleWorldPosition(out),
+    getLeverWorldPosition: (out = new THREE.Vector3()) => rig.getLeverWorldPosition(out),
     getCenterWorldPosition: (out = new THREE.Vector3()) => rig.getCenterWorldPosition(out),
     updateLookAndToon: (dt, elapsed, lookTargetWorld, allowAutoBlink = true) =>
       rig.updateLookAndToon(dt, elapsed, lookTargetWorld, allowAutoBlink),

@@ -428,6 +428,7 @@ export class AnimeActorUnit {
 
   private rig: RigAssembly;
   private blockyHero: BlockyHeroRigInstance | null = null;
+  private externalCinematicControl = false;
   private customVrm: VRM | null = null;
   private headBone: THREE.Object3D | null = null;
   private customRoot: THREE.Group | null = null;
@@ -755,6 +756,59 @@ export class AnimeActorUnit {
 
     this.actorPivot.add(hero.root);
     this.modelReady = true;
+  }
+
+  public getBlockyHero(): BlockyHeroRigInstance | null {
+    return this.blockyHero;
+  }
+
+  public setExternalCinematicControl(active: boolean): void {
+    this.externalCinematicControl = active;
+    if (!active && this.blockyHero && this.alive) {
+      this.activeClipName = null;
+      this.playBlockyClip(this.isActiveTurn ? 'ready' : 'idle', true);
+    }
+  }
+
+  public scrubBlockyClip(clipName: BlockyHeroClipName, timeSec: number): void {
+    if (!this.blockyHero || !this.mixer) return;
+    const key = clipName.toLowerCase();
+    const target = this.animActions.get(key);
+    if (!target) return;
+    for (const action of this.animActions.values()) {
+      if (action !== target) {
+        action.stop();
+        action.enabled = false;
+      }
+    }
+    target.enabled = true;
+    target.setEffectiveWeight(1);
+    target.play();
+    target.time = timeSec;
+    this.mixer.update(0);
+    this.blockyHero.groundFeetToFloor(0);
+    this.activeClipName = key;
+  }
+
+  public scrubBlockyUltimate(timeSec: number): void {
+    this.scrubBlockyClip('ultimate', timeSec);
+  }
+
+  public playVictoryClip(): void {
+    if (!this.blockyHero || !this.alive) return;
+    this.currentPose = 'cast';
+    this.blockyHero.setExpression('smirk');
+    this.playBlockyClip('victory', false);
+  }
+
+  public setHitFlashExternal(amount: number): void {
+    if (this.blockyHero) {
+      this.blockyHero.setHitFlash(amount);
+    } else {
+      for (const mat of this.activeToonMaterials) {
+        mat.setHitFlash(amount);
+      }
+    }
   }
 
   private playBlockyClip(name: BlockyHeroClipName, loop: boolean): void {
@@ -1108,6 +1162,9 @@ export class AnimeActorUnit {
   }
 
   public update(dt: number, elapsed: number): void {
+    if (this.externalCinematicControl) {
+      return;
+    }
     this.poseTimer += dt;
     this.gestureTimer += dt;
 
@@ -1221,9 +1278,13 @@ export class AnimeActorUnit {
     if (this.blockyHero) {
       if (this.currentPose === 'idle' && this.alive) {
         this.playBlockyClip(this.isActiveTurn ? 'ready' : 'idle', true);
+        if (this.targetEmotion === 'neutral' || this.emotionWeight <= 0.05) {
+          this.blockyHero.setExpression(this.isActiveTurn ? 'focused' : 'determined');
+        }
       }
       this.mixer?.update(dt);
       if (!this.alive || this.currentPose === 'ko') {
+        this.blockyHero.setExpression('hurt');
         this.actorPivot.position.y = THREE.MathUtils.lerp(this.actorPivot.position.y, -0.32, 0.12);
         this.actorPivot.rotation.x = THREE.MathUtils.lerp(this.actorPivot.rotation.x, -1.25, 0.12);
       } else {
@@ -1231,7 +1292,14 @@ export class AnimeActorUnit {
         this.actorPivot.rotation.x = THREE.MathUtils.lerp(this.actorPivot.rotation.x, 0, 0.2);
         this.blockyHero.groundFeetToFloor(0);
       }
-      this.blockyHero.updateLookAndToon(dt, elapsed, this.lookAtWorldTarget, this.alive);
+      const gazeTarget =
+        this.lookAtWorldTarget ??
+        this.tmpToTarget.set(
+          this.homePosition.x + Math.sin(this.baseFacingY) * 6.0,
+          1.15,
+          this.homePosition.z + Math.cos(this.baseFacingY) * 6.0,
+        );
+      this.blockyHero.updateLookAndToon(dt, elapsed, gazeTarget, this.alive);
     } else if (this.customVrm) {
       this.updateVrmRig(dt, elapsed);
     } else if (this.mixer) {

@@ -9,6 +9,8 @@ import type { TeamId, UnitState } from '../engine/types';
 import { AnimeActorUnit } from './AnimeActorUnit';
 import { syncSharedSceneLight } from './AnimeToonMaterial';
 import { CameraRig } from './CameraRig';
+import { KaelenUltimateDirector } from './heroes/kaelenUltimateDirector';
+import type { UltimateOverlayState } from '../proto/protoTypes';
 import {
   type BackdropTheme,
   type StageBackdropHandle,
@@ -132,6 +134,7 @@ export class ArenaScene {
   private readonly dustMat: THREE.PointsMaterial;
 
   private readonly units = new Map<string, AnimeActorUnit>();
+  private kaelenDirector: KaelenUltimateDirector | null = null;
   private readonly raycaster = new THREE.Raycaster();
   private readonly pointer = new THREE.Vector2();
   private readonly callbacks: ArenaCallbacks;
@@ -467,6 +470,88 @@ export class ArenaScene {
 
   public setSpeedMultiplier(mult: 1 | 2 | 3): void {
     this.speedMultiplier = mult;
+  }
+
+  public hasBlockyHero(unitId: string): boolean {
+    return Boolean(this.units.get(unitId)?.getBlockyHero());
+  }
+
+  private ensureKaelenDirector(): KaelenUltimateDirector {
+    if (!this.kaelenDirector) {
+      this.kaelenDirector = new KaelenUltimateDirector(
+        this.scene,
+        this.camera,
+        this.backdrop.group,
+        this.dustPoints,
+        (dim) => {
+          this.dimTarget = dim;
+          this.dimCurrent = dim;
+        },
+      );
+    }
+    return this.kaelenDirector;
+  }
+
+  public playKaelenUltimateSequence(params: {
+    casterUnitId: string;
+    primaryTargetUnitId: string;
+    totalDamage: number;
+    isCrit: boolean;
+    reducedEffects: boolean;
+    reduceFlash: boolean;
+    onOverlay: (overlay: UltimateOverlayState | null) => void;
+  }): Promise<void> {
+    const caster = this.units.get(params.casterUnitId);
+    const primaryTarget = this.units.get(params.primaryTargetUnitId);
+    if (!caster || !primaryTarget || !caster.getBlockyHero()) {
+      return Promise.resolve();
+    }
+    return this.ensureKaelenDirector().play({
+      caster,
+      primaryTarget,
+      allActors: Array.from(this.units.values()),
+      totalDamage: params.totalDamage,
+      isCrit: params.isCrit,
+      getSpeedMultiplier: () => this.speedMultiplier,
+      reducedEffects: params.reducedEffects,
+      reduceFlash: params.reduceFlash,
+      onOverlay: params.onOverlay,
+    });
+  }
+
+  public playKaelenSkillSequence(params: {
+    casterUnitId: string;
+    primaryTargetUnitId: string;
+    totalDamage: number;
+    isCrit: boolean;
+    reducedEffects: boolean;
+    reduceFlash: boolean;
+    onOverlay: (overlay: UltimateOverlayState | null) => void;
+  }): Promise<void> {
+    const caster = this.units.get(params.casterUnitId);
+    const primaryTarget = this.units.get(params.primaryTargetUnitId);
+    if (!caster || !primaryTarget || !caster.getBlockyHero()) {
+      return Promise.resolve();
+    }
+    return this.ensureKaelenDirector().playSkill({
+      caster,
+      primaryTarget,
+      allActors: Array.from(this.units.values()),
+      totalDamage: params.totalDamage,
+      isCrit: params.isCrit,
+      getSpeedMultiplier: () => this.speedMultiplier,
+      reducedEffects: params.reducedEffects,
+      reduceFlash: params.reduceFlash,
+      onOverlay: params.onOverlay,
+    });
+  }
+
+  public playTeamAVictoryPoses(): void {
+    for (const actor of this.units.values()) {
+      if (actor.team === 'teamA' && actor.isAlive()) {
+        actor.playVictoryClip();
+      }
+    }
   }
 
   public setQuality(quality: QualityPreset): void {
@@ -827,8 +912,11 @@ export class ArenaScene {
     }
 
     this.backdrop.update(dt, this.elapsed);
-    this.cameraRig.update(rawDt);
-    this.updateCorridorDither();
+    const cinematicOwnsCam = Boolean(this.kaelenDirector?.isActive());
+    if (!cinematicOwnsCam) {
+      this.cameraRig.update(rawDt);
+      this.updateCorridorDither();
+    }
 
     for (const actor of this.units.values()) {
       actor.update(dt, this.elapsed);
@@ -855,6 +943,8 @@ export class ArenaScene {
   public dispose(): void {
     this.disposed = true;
     cancelAnimationFrame(this.rafId);
+    this.kaelenDirector?.dispose();
+    this.kaelenDirector = null;
     this.resizeObserver?.disconnect();
     this.renderer.domElement.removeEventListener('pointermove', this.handlePointerMove);
     this.renderer.domElement.removeEventListener('pointerdown', this.handlePointerDown);

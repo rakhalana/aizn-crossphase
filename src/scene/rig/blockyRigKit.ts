@@ -78,6 +78,7 @@ export interface BlockyHeroRigInstance {
   groundFeetToFloor: (floorY?: number) => void;
   getHeadWorldPosition: (out?: THREE.Vector3) => THREE.Vector3;
   getMuzzleWorldPosition: (out?: THREE.Vector3) => THREE.Vector3;
+  getLeverWorldPosition?: (out?: THREE.Vector3) => THREE.Vector3;
   getCenterWorldPosition: (out?: THREE.Vector3) => THREE.Vector3;
   updateLookAndToon: (
     dt: number,

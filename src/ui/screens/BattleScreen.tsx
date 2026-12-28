@@ -37,7 +37,9 @@ import type { BattleResultSummary, GameSettings } from '../../storage/saveStore'
 import { ActionBar } from '../components/ActionBar';
 import { DialogueOverlay } from '../components/DialogueOverlay';
 import { InspectDrawer } from '../components/InspectDrawer';
+import { KaelenUltimateOverlay } from '../components/KaelenUltimateOverlay';
 import { SurgeModal } from '../components/SurgeModal';
+import type { UltimateOverlayState } from '../../proto/protoTypes';
 import { StatusPill } from '../components/TacticalBadges';
 import { TacticalPreviewBar } from '../components/TacticalPreviewBar';
 import { UltimateBar } from '../components/UltimateBar';
@@ -143,6 +145,7 @@ export function BattleScreen({
   const [anchors, setAnchors] = useState<Record<string, ProjectedAnchor>>({});
   const [callouts, setCallouts] = useState<FloatingCallout[]>([]);
   const [cutIn, setCutIn] = useState<UltimateCutIn | null>(null);
+  const [kaelenOverlay, setKaelenOverlay] = useState<UltimateOverlayState | null>(null);
   const [totalDamage, setTotalDamage] = useState<TotalDamageReadout | null>(null);
   const [pauseOpen, setPauseOpen] = useState(false);
   const totalDamageTimerRef = useRef<number | null>(null);
@@ -175,6 +178,15 @@ export function BattleScreen({
     setMidBattleBark(null);
     setReactionBanner(null);
 
+    // Eagerly preload Kaelen v2.4 Cut-In sprite & BG so first Ultimate has zero frame blink!
+    for (const url of [
+      '/assets/proto/kaelen_ult_cutin_anim.png',
+      '/assets/proto/kaelen_ult_cutin_bg.png',
+    ]) {
+      const img = new Image();
+      img.src = url;
+    }
+
     const coordinator = new BattleCoordinator(
       setup,
       {
@@ -204,6 +216,7 @@ export function BattleScreen({
         },
         onAnimatingChanged: (flag) => setAnimating(flag),
         onCutIn: (banner) => setCutIn(banner),
+        onKaelenOverlay: (ov) => setKaelenOverlay(ov),
         onTotalDamage: (readout) => {
           setTotalDamage(readout);
           if (totalDamageTimerRef.current !== null) {
@@ -242,6 +255,7 @@ export function BattleScreen({
     );
     coordinator.setSpeedMultiplier(settings.speedMultiplier);
     coordinator.setAutoBattle(Boolean(settings.autoBattle));
+    coordinator.setFxPreferences(Boolean(settings.reducedFx), Boolean(settings.reduceFlash));
 
     const scene = new ArenaScene(
       container,
@@ -307,12 +321,22 @@ export function BattleScreen({
     setup.stageNumber,
   ]);
 
-  // Sync runtime speed, auto-battle & quality changes
+  // Sync runtime speed, auto-battle, FX accessibility & quality changes
   useEffect(() => {
     coordinatorRef.current?.setSpeedMultiplier(settings.speedMultiplier);
     coordinatorRef.current?.setAutoBattle(Boolean(settings.autoBattle));
+    coordinatorRef.current?.setFxPreferences(
+      Boolean(settings.reducedFx),
+      Boolean(settings.reduceFlash),
+    );
     sceneRef.current?.setQuality(settings.quality);
-  }, [settings.speedMultiplier, settings.autoBattle, settings.quality]);
+  }, [
+    settings.speedMultiplier,
+    settings.autoBattle,
+    settings.reducedFx,
+    settings.reduceFlash,
+    settings.quality,
+  ]);
 
   const activeUnit = useMemo(() => {
     if (!battleState?.activeUnitId) return null;
@@ -730,11 +754,20 @@ export function BattleScreen({
       className="relative h-full w-full overflow-hidden select-none"
       style={{ backgroundColor: PALETTE.rite.inkDeep, color: PALETTE.crossphase.white }}
     >
-      {/* Full-Bleed Three.js C1 Arena Canvas */}
-      <div ref={mountRef} className="absolute inset-0 z-0" />
+      {/* Full-Bleed Three.js C1 Arena Canvas (with 2-frame Anime Impact Frame filter for Kaelen Ultimate!) */}
+      <div
+        ref={mountRef}
+        className="absolute inset-0 z-0"
+        style={{
+          filter:
+            kaelenOverlay && kaelenOverlay.impactFrameAlpha > 0.05 && !settings.reducedFx
+              ? `contrast(2.6) saturate(0.15) invert(${kaelenOverlay.impactFrameAlpha > 0.45 ? 1 : 0})`
+              : 'none',
+        }}
+      />
 
-      {/* Soft Frameless Edge Legibility Scrims (zero boxes, keeps center 3D arena crystal clear) */}
-      {battleState && dialoguePhase === null && (
+      {/* Soft Frameless Edge Legibility Scrims (hidden cleanly during Kaelen cinematic Ultimate!) */}
+      {battleState && dialoguePhase === null && !(kaelenOverlay?.active && kaelenOverlay.actionKind === 'ultimate') && (
         <div className="pointer-events-none absolute inset-0 z-10 overflow-hidden">
           <div className="hud-scrim-bottom absolute inset-x-0 bottom-0 h-[24%]" />
           <div className="hud-scrim-left absolute inset-y-0 left-0 w-[132px] lg:w-[168px]" />
@@ -742,8 +775,8 @@ export function BattleScreen({
         </div>
       )}
 
-      {/* 3D World-Space Enemy Bars (Frameless) + Chest Targeting Reticle + P5 Stamps + Floating Callouts */}
-      {battleState && dialoguePhase === null && (
+      {/* 3D World-Space Enemy Bars (hidden cleanly during Kaelen cinematic Ultimate!) */}
+      {battleState && dialoguePhase === null && !(kaelenOverlay?.active && kaelenOverlay.actionKind === 'ultimate') && (
         <div className="pointer-events-none absolute inset-0 z-10 overflow-hidden">
           {battleState.units
             .filter((u) => u.alive && u.team === 'teamB' && u.unitId !== activeBoss?.unitId)
@@ -1122,8 +1155,8 @@ export function BattleScreen({
         </div>
       )}
 
-      {/* Frameless HSR-Primary + P5-Accents Battle HUD (hidden cleanly during living 3D cutscenes) */}
-      {battleState && dialoguePhase === null && (
+      {/* Frameless HSR-Primary + P5-Accents Battle HUD (hidden cleanly during cutscenes & Kaelen Ultimate!) */}
+      {battleState && dialoguePhase === null && !(kaelenOverlay?.active && kaelenOverlay.actionKind === 'ultimate') && (
         <div className="pointer-events-none fixed inset-0 z-20">
           {/* Edge-Docked Vertical Left Turn Ribbon (HSR Style, flush to left=0) */}
           <div className="pointer-events-auto absolute left-0 top-2.5 lg:top-5">
@@ -1714,7 +1747,13 @@ export function BattleScreen({
         </div>
       )}
 
-      {/* Ultimate Cut-In Slash (4-Layer Frame Breakout, honors reduceFlash) */}
+      {/* Verbatim v2.4 Kaelen 7.35s Ultimate & 2.10s Skill Cinematic Overlay */}
+      <KaelenUltimateOverlay
+        overlay={kaelenOverlay}
+        reducedEffects={Boolean(settings.reducedFx)}
+      />
+
+      {/* Ultimate Cut-In Slash (fallback for non-Kaelen heroes) */}
       <UltimateCutInSlash cutIn={cutIn} reduceFlash={settings.reduceFlash} />
 
       {/* Pause Modal (Resume / Settings / Retry / Exit) */}

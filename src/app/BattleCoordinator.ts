@@ -17,6 +17,7 @@ import type {
 } from '../engine/types';
 import type { ArenaScene } from '../scene/ArenaScene';
 import type { VfxArchetype } from '../scene/VfxManager';
+import type { UltimateOverlayState } from '../proto/protoTypes';
 
 export interface FloatingCallout {
   id: number;
@@ -49,6 +50,7 @@ export interface CoordinatorListeners {
   onAnimatingChanged: (animating: boolean) => void;
   onCallout: (callout: FloatingCallout) => void;
   onCutIn: (cutIn: UltimateCutIn | null) => void;
+  onKaelenOverlay?: (overlay: UltimateOverlayState | null) => void;
   onTotalDamage?: (readout: TotalDamageReadout | null) => void;
   onImpactFrame?: () => void;
   onMidBattleBark?: (line: DialogueLine) => void;
@@ -167,6 +169,8 @@ export class BattleCoordinator {
   private readonly listeners: CoordinatorListeners;
   private speedMultiplier: 1 | 2 | 3 = 1;
   private autoBattle = false;
+  private reducedEffects = false;
+  private reduceFlash = false;
   private animating = false;
   private pausedForCutscene = false;
   private midBattleBarkShown = false;
@@ -222,6 +226,11 @@ export class BattleCoordinator {
     if (enabled && !this.animating && !this.disposed && !this.pausedForCutscene) {
       void this.maybeRunAiTurn();
     }
+  }
+
+  public setFxPreferences(reducedEffects: boolean, reduceFlash: boolean): void {
+    this.reducedEffects = reducedEffects;
+    this.reduceFlash = reduceFlash;
   }
 
   public async submitCommand(command: BattleCommand): Promise<void> {
@@ -369,13 +378,15 @@ export class BattleCoordinator {
     let actionDamageAccum = 0;
     let actionHitCount = 0;
     let actionHadCrit = false;
+    const visuallyHandledDamageIndices = new Set<number>();
     let currentProfile: ActionVfxProfile = {
       archetype: 'rail_beam',
       hitWeights: [1],
       impactFrame: false,
     };
 
-    for (const ev of events) {
+    for (let evIdx = 0; evIdx < events.length; evIdx += 1) {
+      const ev = events[evIdx];
       if (this.disposed) return;
 
       switch (ev.type) {
@@ -383,6 +394,49 @@ export class BattleCoordinator {
           ultimateActive = true;
           const actor = findUnit(ev.actorId);
           if (actor && scene) {
+            const kaelenUltTargetId = ev.targetIds[0];
+            // Full 7.35-Second 2-Phase Kaelen v2.4 Cinematic Ultimate ("Zero-Point Railgun")!
+            if (
+              actor.characterId === 'kaelen' &&
+              kaelenUltTargetId &&
+              scene.hasBlockyHero(actor.unitId)
+            ) {
+              let ultTotalDmg = 0;
+              let ultCrit = false;
+              for (let j = evIdx + 1; j < events.length; j += 1) {
+                const nextEv = events[j];
+                if (
+                  nextEv.type === 'DAMAGE_APPLIED' &&
+                  nextEv.sourceId === actor.unitId &&
+                  !nextEv.isTrueDamage
+                ) {
+                  ultTotalDmg += nextEv.amount + nextEv.shieldAbsorbed;
+                  if (nextEv.isCrit) ultCrit = true;
+                  visuallyHandledDamageIndices.add(j);
+                } else if (
+                  nextEv.type === 'ACTION_EXECUTED' ||
+                  nextEv.type === 'ULTIMATE_INTERRUPTED'
+                ) {
+                  break;
+                }
+              }
+
+              this.listeners.onLogEntry?.(
+                `[ULTIMATE] ${actor.name} interrupts with ${ev.skillName}!`,
+              );
+              soundEngine.duckBgm(7500);
+              await scene.playKaelenUltimateSequence({
+                casterUnitId: actor.unitId,
+                primaryTargetUnitId: kaelenUltTargetId,
+                totalDamage: Math.max(1, ultTotalDmg),
+                isCrit: ultCrit,
+                reducedEffects: this.reducedEffects,
+                reduceFlash: this.reduceFlash,
+                onOverlay: (ov) => this.listeners.onKaelenOverlay?.(ov),
+              });
+              break;
+            }
+
             const actorNode = scene.getUnit(actor.unitId);
             const firstTargetUnit = ev.targetIds[0] ? findUnit(ev.targetIds[0]) : undefined;
             const isFriendly = !firstTargetUnit || firstTargetUnit.team === actor.team;
@@ -450,6 +504,47 @@ export class BattleCoordinator {
         case 'ACTION_EXECUTED': {
           const actor = findUnit(ev.actorId);
           if (actor && scene) {
+            const kaelenSkillTargetId = ev.targetIds[0];
+            // Full 2.10-Second v2.4 Kaelen Skill "Rail Trajectory" (single battle camera + recoil + hit-stop + enemy knockback)!
+            if (
+              actor.characterId === 'kaelen' &&
+              ev.actionKind === 'skill' &&
+              kaelenSkillTargetId &&
+              scene.hasBlockyHero(actor.unitId)
+            ) {
+              let skillTotalDmg = 0;
+              let skillCrit = false;
+              for (let j = evIdx + 1; j < events.length; j += 1) {
+                const nextEv = events[j];
+                if (
+                  nextEv.type === 'DAMAGE_APPLIED' &&
+                  nextEv.sourceId === actor.unitId &&
+                  !nextEv.isTrueDamage
+                ) {
+                  skillTotalDmg += nextEv.amount + nextEv.shieldAbsorbed;
+                  if (nextEv.isCrit) skillCrit = true;
+                  visuallyHandledDamageIndices.add(j);
+                } else if (
+                  nextEv.type === 'ACTION_EXECUTED' ||
+                  nextEv.type === 'ULTIMATE_INTERRUPTED'
+                ) {
+                  break;
+                }
+              }
+
+              this.listeners.onLogEntry?.(`${actor.name} uses ${ev.skillName}.`);
+              await scene.playKaelenSkillSequence({
+                casterUnitId: actor.unitId,
+                primaryTargetUnitId: kaelenSkillTargetId,
+                totalDamage: Math.max(1, skillTotalDmg),
+                isCrit: skillCrit,
+                reducedEffects: this.reducedEffects,
+                reduceFlash: this.reduceFlash,
+                onOverlay: (ov) => this.listeners.onKaelenOverlay?.(ov),
+              });
+              break;
+            }
+
             const actorNode = scene.getUnit(actor.unitId);
             this.listeners.onLogEntry?.(`${actor.name} uses ${ev.skillName}.`);
 
@@ -527,6 +622,9 @@ export class BattleCoordinator {
         }
 
         case 'DAMAGE_APPLIED': {
+          if (visuallyHandledDamageIndices.has(evIdx)) {
+            break;
+          }
           const source = findUnit(ev.sourceId);
           const target = findUnit(ev.targetId);
           if (scene && target) {
@@ -876,8 +974,12 @@ export class BattleCoordinator {
         }
 
         case 'BATTLE_FINISHED': {
-          if (ev.winner === 'teamA') soundEngine.playVictory();
-          else soundEngine.playDefeat();
+          if (ev.winner === 'teamA') {
+            soundEngine.playVictory();
+            scene?.playTeamAVictoryPoses();
+          } else {
+            soundEngine.playDefeat();
+          }
           break;
         }
 
