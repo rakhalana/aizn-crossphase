@@ -103,8 +103,9 @@ export default function App() {
     saveData.settings.bgmMuted,
   ]);
 
-  // Drive MusicDirector BGM themes cleanly across routes
+  // Drive MusicDirector BGM themes cleanly across routes (TitleScreen manages its own silent waiting gate)
   useEffect(() => {
+    if (route === 'title') return;
     if (route === 'battle' && activeBattleSetup) {
       const stg = activeBattleSetup.stageNumber;
       const isBossStage = stg === 5 || stg === 8 || stg === 10;

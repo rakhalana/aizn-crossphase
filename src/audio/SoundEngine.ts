@@ -493,6 +493,110 @@ export class SoundEngine {
       gain: 0.05,
     });
   }
+
+  /**
+   * Eerie synthesized sequence for the <= 4s "Cincin Waktu yang Pecah" Title Intro:
+   *  - 0.00s: 6-Pylon low ominous drone awakens
+   *  - 1.25s: One harmonic tone (Pylon 3) abruptly cuts out
+   *  - 1.65s: Fractured snap + distant hollow Rite bronze bell
+   *  - 2.15s: Diagonal Seam fracture shear
+   * Returns a cancel function to silence remaining nodes if skipped or unmounted.
+   */
+  public playTitleIntroSequence(reduceFlash = false): () => void {
+    const ctx = this.ensureContext(false);
+    if (!ctx) return () => {};
+
+    const now = ctx.currentTime;
+    const master = ctx.createGain();
+    master.gain.setValueAtTime(Math.max(0.0001, this.sfxVolume * 0.52), now);
+    master.connect(ctx.destination);
+
+    const activeOscs: OscillatorNode[] = [];
+    const activeTimers: number[] = [];
+
+    const spawnVoice = (
+      type: OscillatorType,
+      freq: number,
+      startOffset: number,
+      stopOffset: number,
+      peakGain: number,
+      endFreq?: number,
+    ) => {
+      const osc = ctx.createOscillator();
+      const gain = ctx.createGain();
+      osc.type = type;
+      osc.frequency.setValueAtTime(freq, now + startOffset);
+      if (endFreq !== undefined) {
+        osc.frequency.exponentialRampToValueAtTime(Math.max(22, endFreq), now + stopOffset);
+      }
+      gain.gain.setValueAtTime(0.0001, now + startOffset);
+      gain.gain.linearRampToValueAtTime(peakGain, now + startOffset + 0.14);
+      gain.gain.exponentialRampToValueAtTime(0.0001, now + stopOffset);
+      osc.connect(gain);
+      gain.connect(master);
+      osc.start(now + startOffset);
+      osc.stop(now + stopOffset + 0.04);
+      activeOscs.push(osc);
+    };
+
+    // 1. Deep 6-Pylon sub-bass + eerie fifth drone
+    spawnVoice('sine', 55, 0.0, 3.6, 0.36);
+    spawnVoice('triangle', 82.41, 0.04, 3.4, 0.16);
+    spawnVoice('sine', 110, 0.08, 3.2, 0.14);
+    // 2. The 3rd Pylon harmonic note that drops dead abruptly at 1.25s
+    spawnVoice('sine', 277.18, 0.05, 1.25, 0.15, 255);
+
+    // 3. Distant hollow Rite bronze bell & fracture crack around 1.60s - 2.15s
+    spawnVoice('sine', 196, 1.62, 3.3, 0.18, 192);
+    spawnVoice('triangle', 293.66, 1.64, 2.95, 0.09, 286);
+
+    if (typeof window !== 'undefined') {
+      activeTimers.push(
+        window.setTimeout(() => {
+          this.tone({ type: 'sawtooth', startFreq: 185, endFreq: 48, duration: 0.34, gain: 0.22 });
+          this.noiseBurst(0.24, reduceFlash ? 0.1 : 0.2, 1800);
+        }, 1620),
+      );
+      activeTimers.push(
+        window.setTimeout(() => {
+          this.tone({ type: 'triangle', startFreq: 1320, endFreq: 380, duration: 0.32, gain: reduceFlash ? 0.1 : 0.18 });
+          this.noiseBurst(0.2, reduceFlash ? 0.08 : 0.16, 2600);
+        }, 2120),
+      );
+    }
+
+    return () => {
+      for (const timerId of activeTimers) {
+        window.clearTimeout(timerId);
+      }
+      try {
+        const t = ctx.currentTime;
+        master.gain.cancelScheduledValues(t);
+        master.gain.setTargetAtTime(0.0001, t, 0.04);
+        for (const osc of activeOscs) {
+          try {
+            osc.stop(t + 0.12);
+          } catch {
+            // Already stopped
+          }
+        }
+      } catch {
+        // Context closed
+      }
+    };
+  }
+
+  /** Resonant pull & fracture pass-through sweep when entering Campaign (~0.8s). */
+  public playTitleEnterTransition(): void {
+    this.tone({ type: 'sine', startFreq: 68, endFreq: 165, duration: 0.62, gain: 0.28 });
+    this.tone({ type: 'triangle', startFreq: 220, endFreq: 440, duration: 0.54, gain: 0.15, delay: 0.08 });
+    this.noiseBurst(0.32, 0.14, 1400, 0.18);
+  }
+
+  /** Ultra-subtle jammed clock escapement tick for the Pylon 3 micro time-stutter. */
+  public playTitleTimeStutter(): void {
+    this.tone({ type: 'square', startFreq: 720, endFreq: 420, duration: 0.022, gain: 0.028 });
+  }
 }
 
 export const soundEngine = new SoundEngine();

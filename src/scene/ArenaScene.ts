@@ -606,24 +606,6 @@ export class ArenaScene {
     return Array.from(this.units.values());
   }
 
-  public setShowcaseMode(): void {
-    this.cameraRig.startShowcaseOrbit();
-    // Arrange the 4 starter showcase heroes cleanly in a staggered semicircle facing camera-left
-    const showcaseSlots: Array<{ pos: [number, number, number]; rotY: number }> = [
-      { pos: [-0.95, 0, 1.05], rotY: 0.25 }, // Kaelen
-      { pos: [0.55, 0, 1.45], rotY: -0.08 }, // Sera
-      { pos: [2.05, 0, 0.9], rotY: -0.32 }, // Lyra
-      { pos: [3.25, 0, 0.15], rotY: -0.46 }, // Dante
-    ];
-    let idx = 0;
-    for (const actor of this.units.values()) {
-      const slot = showcaseSlots[idx % showcaseSlots.length];
-      actor.setCutsceneTransform(new THREE.Vector3(...slot.pos), slot.rotY);
-      actor.setTacticalRingsHidden(true);
-      idx += 1;
-    }
-  }
-
   public setSafehouseMode(activeCorner: SafehouseCorner = 'map_table'): void {
     this.cameraRig.focusSafehouseCorner(activeCorner);
     // Place the 4 active squad heroes at their natural Seam Safehouse corners
@@ -811,7 +793,7 @@ export class ArenaScene {
    */
   private updateCorridorDither(): void {
     const mode = this.cameraRig.getMode();
-    if (mode === 'showcase_orbit' || mode === 'safehouse' || mode === 'cutscene') {
+    if (mode === 'safehouse' || mode === 'cutscene') {
       for (const actor of this.units.values()) {
         actor.setCameraDither(1.0);
       }

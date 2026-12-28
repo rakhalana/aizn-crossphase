@@ -48,6 +48,13 @@ export const I18N_DICTIONARY = {
     'loading.tip1': 'Gunakan Guard untuk menghapus Beban sebelum memaksa Skill lagi.',
     'loading.tip2': 'Satu reaksi Crossphase memecahkan Cangkang Celah musuh secara permanen.',
     'loading.tip3': 'Vector Lock menyingkap aksi dan sasaran musuh berikutnya di atas bar HP.',
+    'title.pressToStart': 'Tekan untuk mulai',
+    'title.startCampaign': 'Mulai Kampanye',
+    'title.continueCampaign': 'Lanjutkan Kampanye',
+    'title.codex': 'Codex',
+    'title.localDraft': 'Local Draft',
+    'title.quickSkirmish': 'Quick Skirmish',
+    'title.settings': 'Pengaturan',
   },
   en: {
     'nav.back': 'Back',
@@ -96,6 +103,13 @@ export const I18N_DICTIONARY = {
     'loading.tip1': 'Use Guard to clear Strain before Pushing another Skill.',
     'loading.tip2': 'One Crossphase reaction shatters an enemy Seam Shell permanently.',
     'loading.tip3': 'Vector Lock reveals the target enemy next planned action above its HP bar.',
+    'title.pressToStart': 'Press to start',
+    'title.startCampaign': 'Start Campaign',
+    'title.continueCampaign': 'Continue Campaign',
+    'title.codex': 'Codex',
+    'title.localDraft': 'Local Draft',
+    'title.quickSkirmish': 'Quick Skirmish',
+    'title.settings': 'Settings',
   },
 } as const;
 

@@ -62,6 +62,26 @@ export const PALETTE = {
     neutralLight: '#ECE8DF',
     neutralMid: '#6E7175',
   },
+  title: {
+    skyAxiomDeep: '#0F2E36',
+    skyAxiomMid: '#1F555E',
+    skyRiteDeep: '#361322',
+    skyRiteMid: '#632135',
+    ringCoreVoid: '#0B0B14',
+    cityAxiomFill: '#0C1A22',
+    cityAxiomGrid: '#36998D',
+    cityRiteFill: '#1A0E17',
+    cityRiteGlow: '#D6B577',
+    ringAxiomMetal: '#263C47',
+    ringAxiomEdge: '#44B5A7',
+    ringRiteStone: '#3E212B',
+    ringRiteCrack: '#D84B37',
+    ringRiteBronze: '#C99E59',
+    ringMissingDash: '#8880A6',
+    seamFracture: '#CFC6F0',
+    seamCore: '#F4F0E8',
+    reflectionPylon: '#A9E0D8',
+  },
 } as const;
 
 export interface CharacterPaletteEntry {

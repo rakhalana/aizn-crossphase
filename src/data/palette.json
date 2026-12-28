@@ -77,7 +77,11 @@
     { "name": "Domain Phase badge on porcelain", "fg": "#1B6B64", "bg": "#E9E7DF", "minRatio": 4.5 },
     { "name": "Domain Arcane badge on porcelain", "fg": "#98222B", "bg": "#E9E7DF", "minRatio": 4.5 },
     { "name": "Cutscene dialogue on dark scrim", "fg": "#F4F0E8", "bg": "#14131E", "minRatio": 4.5 },
-    { "name": "Action button bronze on ink (large UI)", "fg": "#B08A4A", "bg": "#1B1830", "minRatio": 3.0 }
+    { "name": "Action button bronze on ink (large UI)", "fg": "#B08A4A", "bg": "#1B1830", "minRatio": 3.0 },
+    { "name": "Title wordmark on ring core void", "fg": "#F4F0E8", "bg": "#0B0B14", "minRatio": 4.5 },
+    { "name": "Title Crossphase subtitle on ring core void", "fg": "#CFC6F0", "bg": "#0B0B14", "minRatio": 4.5 },
+    { "name": "Title menu label on ring core void", "fg": "#E9E7DF", "bg": "#0B0B14", "minRatio": 4.5 },
+    { "name": "Title stage context on ring core void", "fg": "#D6B577", "bg": "#0B0B14", "minRatio": 4.5 }
   ],
   "characters": {
     "kaelen": {
@@ -204,9 +208,10 @@
   },
   "locations": {
     "C0_title_pylon3": {
-      "name": "Pylon 3 - Night of the Severed Pylons",
-      "timeOfDay": "Warm-Blue Dusk",
-      "palette": ["#2B2E44", "#D9906A", "#4A5A72", "#CFCDC4"]
+      "name": "Cincin Waktu yang Pecah - Title Screen",
+      "timeOfDay": "Split-Time Fracture (Axiom Teal vs Rite Wine-Red)",
+      "palette": ["#0D262B", "#2A111D", "#0B0B14", "#CFC6F0"],
+      "accents": ["#2F8F83", "#B08A4A", "#7A1F2B"]
     },
     "C0b_seam_safehouse": {
       "name": "Seam Safehouse (Cinder Canal Tram Depot)",

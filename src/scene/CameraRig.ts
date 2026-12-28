@@ -8,7 +8,6 @@ export type CameraMode =
   | 'ally_support'
   | 'ultimate_caster'
   | 'impact_zone'
-  | 'showcase_orbit'
   | 'safehouse'
   | 'cutscene';
 
@@ -34,7 +33,6 @@ export class CameraRig {
 
   private shakeTime = 0;
   private shakeIntensity = 0;
-  private orbitAngle = 0;
   private cutsceneElapsed = 0;
   private cutsceneDrift = new THREE.Vector3();
   private reducedMotion = false;
@@ -63,20 +61,6 @@ export class CameraRig {
     this.targetPos.copy(DEFAULT_OVERVIEW_POS);
     this.targetLook.copy(DEFAULT_OVERVIEW_LOOK);
     this.targetFov = 38;
-  }
-
-  /**
-   * Title Screen C0 Pylon 3 framing: frames the 4 starter heroes cleanly on the right-center
-   * leaving > 75% open atmospheric dusk & severed Pylon 3 canvas on the left/upper frame.
-   */
-  public startShowcaseOrbit(): void {
-    this.mode = 'showcase_orbit';
-    this.orbitAngle = 0;
-    this.targetFov = 36;
-    this.currentPos.set(0.45, 2.05, 8.65);
-    this.targetPos.copy(this.currentPos);
-    this.currentLook.set(-0.35, 1.18, -0.4);
-    this.targetLook.copy(this.currentLook);
   }
 
   /**
@@ -228,13 +212,7 @@ export class CameraRig {
   public update(dt: number): void {
     const safeDt = Math.min(dt, 0.05);
 
-    if (this.mode === 'showcase_orbit') {
-      this.orbitAngle += safeDt * (this.reducedMotion ? 0 : 0.16);
-      const swayX = Math.sin(this.orbitAngle) * 0.65;
-      const swayY = Math.cos(this.orbitAngle * 0.7) * 0.08;
-      this.targetPos.set(0.5 + swayX, 2.04 + swayY, 8.65);
-      this.targetLook.set(-0.35, 1.18, -0.4);
-    } else if (this.mode === 'cutscene') {
+    if (this.mode === 'cutscene') {
       this.cutsceneElapsed += safeDt;
       // Gentle cinematic dolly drift so no frame stays static > 7s (REQ-CUT-005)
       const driftWeight = Math.min(4.5, this.cutsceneElapsed);

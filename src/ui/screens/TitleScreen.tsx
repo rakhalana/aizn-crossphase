@@ -1,19 +1,19 @@
-import { useEffect, useMemo, useRef } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { soundEngine } from '../../audio/SoundEngine';
 import {
   type ContentGateConfig,
-  filterReleasedSquad,
-  filterReleasedStages,
   getContentGate,
 } from '../../config/contentGate';
-import { getCharacterById } from '../../data/characters';
+import { t } from '../../data/i18n';
 import { PALETTE } from '../../data/palette';
-import { STAGES } from '../../data/stages';
-import type { UnitState } from '../../engine/types';
-import { ArenaScene } from '../../scene/ArenaScene';
 import { preload3DAvatars } from '../../scene/AvatarRenderer';
+import {
+  FracturedRingTitleScene,
+  type TitleSceneDiagnostics,
+  type TitleScenePhase,
+} from '../../scene/title/FracturedRingTitleScene';
+import { resolveTitleRingProgress } from '../../scene/title/titleProgress';
 import type { GameSettings, SaveData } from '../../storage/saveStore';
-import { SettingsIcon, ShardIcon } from '../icons/GameIcons';
 
 interface TitleScreenProps {
   saveData: SaveData;
@@ -26,51 +26,34 @@ interface TitleScreenProps {
   onUpdateSettings: (patch: Partial<GameSettings>) => void;
 }
 
-const DEFAULT_SHOWCASE_IDS = ['kaelen', 'sera', 'lyra', 'dante'];
-
-function buildShowcaseUnits(ids: string[]): UnitState[] {
-  return ids.slice(0, 4).map((id, slotIndex) => {
-    const def = getCharacterById(id);
-    return {
-      unitId: `showcase_${slotIndex}_${def.id}`,
-      characterId: def.id,
-      combatantKind: def.combatantKind,
-      name: def.name,
-      team: 'teamA',
-      slotIndex,
-      faction: def.faction,
-      domain: def.domain,
-      role: def.role,
-      passiveId: def.passiveId,
-      turnCounter: 0,
-      maxHp: def.stats.hp,
-      hp: def.stats.hp,
-      shield: 0,
-      shieldTurns: 0,
-      atk: def.stats.atk,
-      def: def.stats.def,
-      spd: def.stats.spd,
-      critRate: def.stats.critRate,
-      critDmg: def.stats.critDmg,
-      effectHit: def.stats.effectHit,
-      effectRes: def.stats.effectRes,
-      energy: 0,
-      currentAV: 100,
-      alive: true,
-      strain: 0,
-      stagger: 0,
-      staggerMax: 0,
-      statuses: [],
-      upgradeModifier: {},
-    };
-  });
+declare global {
+  interface Window {
+    __AIZN_TITLE_DIAG__?: () => TitleSceneDiagnostics | null;
+  }
 }
 
 /**
- * Title Screen (C0 Pylon 3 Overlook at Warm-Blue Dusk, hud-language.md):
- * - > 75% open full-bleed 3D canvas framing the 4 starter VRM heroes and Severed Pylon 3.
- * - Top bar contains ONLY Shards count and Settings button (zero build tags or formula footers).
- * - Bottom-left clean Marcellus wordmark + Crossphase seam + primary navigation.
+ * Tracks whether the Title Screen intro has already played in the current browser session.
+ * Returning to Title from another screen skips directly to idle.
+ */
+let hasPlayedTitleIntroInSession = false;
+
+export function resetTitleIntroSessionFlagForTests(): void {
+  hasPlayedTitleIntroInSession = false;
+}
+
+function prefersReducedMotionNow(): boolean {
+  if (typeof window === 'undefined' || !window.matchMedia) return false;
+  return window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+}
+
+/**
+ * Title Screen — "Cincin Waktu yang Pecah":
+ * - Zero characters; standalone procedural Three.js scene (src/scene/title/).
+ * - Variasi 2 "Prasasti Retak (Time Shear)" wordmark (Marcellus, tight AIZN ZERO spacing,
+ *   never moves, >= 12:1 contrast without a background box).
+ * - Silent waiting gate ("Tekan untuk mulai" / "Press to start") -> <= 4s intro once per session
+ *   (second tap skips) -> idle ambient motion -> ~0.8s fly-through transition into Campaign.
  */
 export function TitleScreen({
   saveData,
@@ -82,236 +65,548 @@ export function TitleScreen({
   onOpenSettings,
 }: TitleScreenProps) {
   const gate = useMemo(() => contentGate ?? getContentGate(), [contentGate]);
-  const canvasMountRef = useRef<HTMLDivElement | null>(null);
-  const sceneRef = useRef<ArenaScene | null>(null);
+  const lang = saveData.settings.language;
+  const reduceFlash = saveData.settings.reduceFlash;
 
-  const showcaseUnits = useMemo(() => {
-    const rawIds =
-      saveData.lastAiSquadIds.length === 4 ? saveData.lastAiSquadIds : DEFAULT_SHOWCASE_IDS;
-    return buildShowcaseUnits(filterReleasedSquad(rawIds, gate));
-  }, [saveData.lastAiSquadIds, gate]);
-
-  const visibleStages = useMemo(() => filterReleasedStages(STAGES, gate), [gate]);
-
-  const clearedCount = useMemo(
-    () =>
-      visibleStages.filter((s) => (saveData.clearedStages[s.stageNumber] ?? 0) > 0).length,
-    [saveData.clearedStages, visibleStages],
+  const ringProgress = useMemo(
+    () => resolveTitleRingProgress(saveData, gate),
+    [saveData, gate],
   );
 
-  // Pre-warm Stage 1 offscreen 3D bust portraits in background
-  useEffect(() => {
-    preload3DAvatars([
-      'kaelen',
-      'sera',
-      'lyra',
-      'dante',
-      'enemy_rail_hound',
-      'enemy_choir_stigmatist',
-    ]);
+  const [reducedMotion, setReducedMotion] = useState<boolean>(() => prefersReducedMotionNow());
+  const [phase, setPhase] = useState<TitleScenePhase>(() =>
+    hasPlayedTitleIntroInSession ? 'idle' : 'waiting',
+  );
+  const [introTitleVisible, setIntroTitleVisible] = useState<boolean>(
+    () => hasPlayedTitleIntroInSession,
+  );
+  const [introMenuVisible, setIntroMenuVisible] = useState<boolean>(
+    () => hasPlayedTitleIntroInSession,
+  );
+  const [transitionVeilOpacity, setTransitionVeilOpacity] = useState<number>(0);
+  const [webglFailed, setWebglFailed] = useState(false);
+
+  const canvasMountRef = useRef<HTMLDivElement | null>(null);
+  const sceneRef = useRef<FracturedRingTitleScene | null>(null);
+  const navRef = useRef<HTMLElement | null>(null);
+  const isTransitioningRef = useRef<boolean>(false);
+  const timersRef = useRef<number[]>([]);
+  const cancelIntroAudioRef = useRef<(() => void) | null>(null);
+
+  const clearScheduledTimers = useCallback(() => {
+    for (const id of timersRef.current) {
+      window.clearTimeout(id);
+    }
+    timersRef.current = [];
   }, []);
 
+  // Listen to OS prefers-reduced-motion changes dynamically
+  useEffect(() => {
+    if (typeof window === 'undefined' || !window.matchMedia) return;
+    const mq = window.matchMedia('(prefers-reduced-motion: reduce)');
+    const onChange = (ev: MediaQueryListEvent) => setReducedMotion(ev.matches);
+    mq.addEventListener('change', onChange);
+    return () => mq.removeEventListener('change', onChange);
+  }, []);
+
+  // Keep Stage 1 portrait preloading active while on Title Screen
+  useEffect(() => {
+    preload3DAvatars(['kaelen', 'enemy_rail_hound']);
+  }, []);
+
+  // Keep browser silent during initial waiting phase; start menu BGM once unlocked
+  useEffect(() => {
+    if (phase === 'waiting') {
+      soundEngine.setMusicTheme('none');
+    } else if (phase === 'idle') {
+      soundEngine.setMusicTheme('menu');
+    }
+  }, [phase]);
+
+  // Mount & cleanly dispose the standalone procedural Title scene
   useEffect(() => {
     const container = canvasMountRef.current;
     if (!container) return;
 
-    const scene = new ArenaScene(container, {}, saveData.settings.quality, 'title');
+    setWebglFailed(false);
+    const scene = new FracturedRingTitleScene({
+      container,
+      quality: saveData.settings.quality,
+      progress: ringProgress,
+      initialPhase: phase,
+      reducedMotion,
+      reduceFlash,
+      onWebGLUnavailable: () => setWebglFailed(true),
+      onTimeStutter: () => soundEngine.playTitleTimeStutter(),
+    });
     sceneRef.current = scene;
-    scene.syncUnits(showcaseUnits, null);
-    scene.setShowcaseMode();
+    window.__AIZN_TITLE_DIAG__ = () => sceneRef.current?.getDiagnostics() ?? null;
 
     return () => {
+      window.__AIZN_TITLE_DIAG__ = undefined;
       scene.dispose();
       sceneRef.current = null;
     };
-  }, [showcaseUnits, saveData.settings.quality]);
+    // Only recreate WebGLRenderer when quality changes; phase/progress/a11y update in place
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [saveData.settings.quality]);
+
+  // Sync progress, phase, and accessibility in place without recreating WebGL canvas
+  useEffect(() => {
+    sceneRef.current?.applyProgressState(ringProgress);
+  }, [ringProgress]);
+
+  useEffect(() => {
+    sceneRef.current?.setPhase(phase);
+  }, [phase]);
+
+  useEffect(() => {
+    sceneRef.current?.setAccessibility(reducedMotion, reduceFlash);
+  }, [reducedMotion, reduceFlash]);
+
+  // Cleanup any pending intro/transition timers & audio on unmount
+  useEffect(() => {
+    return () => {
+      clearScheduledTimers();
+      cancelIntroAudioRef.current?.();
+      cancelIntroAudioRef.current = null;
+    };
+  }, [clearScheduledTimers]);
+
+  const finishIntroImmediately = useCallback(() => {
+    clearScheduledTimers();
+    cancelIntroAudioRef.current?.();
+    cancelIntroAudioRef.current = null;
+    hasPlayedTitleIntroInSession = true;
+    setIntroTitleVisible(true);
+    setIntroMenuVisible(true);
+    setPhase('idle');
+    soundEngine.setMusicTheme('menu');
+  }, [clearScheduledTimers]);
+
+  const startIntroSequence = useCallback(() => {
+    if (isTransitioningRef.current) return;
+    hasPlayedTitleIntroInSession = true;
+
+    // prefers-reduced-motion: skip animated intro, crossfade straight to idle
+    if (reducedMotion) {
+      soundEngine.playAxiomClick();
+      setIntroTitleVisible(true);
+      setIntroMenuVisible(true);
+      setPhase('idle');
+      soundEngine.setMusicTheme('menu');
+      return;
+    }
+
+    setPhase('intro');
+    setIntroTitleVisible(false);
+    setIntroMenuVisible(false);
+    cancelIntroAudioRef.current = soundEngine.playTitleIntroSequence(reduceFlash);
+
+    clearScheduledTimers();
+    timersRef.current.push(
+      window.setTimeout(() => setIntroTitleVisible(true), 2550),
+      window.setTimeout(() => setIntroMenuVisible(true), 3150),
+      window.setTimeout(() => {
+        cancelIntroAudioRef.current = null;
+        setPhase('idle');
+        soundEngine.setMusicTheme('menu');
+      }, 3800),
+    );
+  }, [clearScheduledTimers, reduceFlash, reducedMotion]);
+
+  const handleWaitingOrIntroInteract = useCallback(() => {
+    if (isTransitioningRef.current) return;
+    if (phase === 'waiting') {
+      startIntroSequence();
+    } else if (phase === 'intro') {
+      finishIntroImmediately();
+    }
+  }, [phase, startIntroSequence, finishIntroImmediately]);
+
+  // Allow keyboard Enter/Space to start or skip the intro cleanly
+  useEffect(() => {
+    if (phase !== 'waiting' && phase !== 'intro') return;
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Enter' || e.key === ' ') {
+        e.preventDefault();
+        handleWaitingOrIntroInteract();
+      }
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [phase, handleWaitingOrIntroInteract]);
+
+  const handleEnterCampaign = useCallback(() => {
+    if (isTransitioningRef.current || phase !== 'idle') return;
+    isTransitioningRef.current = true;
+    clearScheduledTimers();
+
+    if (reducedMotion) {
+      soundEngine.playSeamWipe();
+      setTransitionVeilOpacity(1);
+      timersRef.current.push(
+        window.setTimeout(() => {
+          onOpenCampaign();
+        }, 220),
+      );
+      return;
+    }
+
+    soundEngine.playTitleEnterTransition();
+    setPhase('transitioning');
+    timersRef.current.push(
+      window.setTimeout(() => setTransitionVeilOpacity(1), 460),
+      window.setTimeout(() => {
+        onOpenCampaign();
+      }, 800),
+    );
+  }, [phase, clearScheduledTimers, reducedMotion, onOpenCampaign]);
+
+  const guardInstantNav = (fn: () => void, clickKind: 'axiom' | 'rite') => {
+    if (isTransitioningRef.current || phase !== 'idle') return;
+    if (clickKind === 'rite') soundEngine.playRiteClick();
+    else soundEngine.playAxiomClick();
+    fn();
+  };
+
+  const handleMenuKeyDown = (e: React.KeyboardEvent<HTMLElement>) => {
+    if (isTransitioningRef.current) {
+      e.preventDefault();
+      return;
+    }
+    const nav = navRef.current;
+    if (!nav) return;
+    if (
+      e.key !== 'ArrowDown' &&
+      e.key !== 'ArrowUp' &&
+      e.key !== 'ArrowLeft' &&
+      e.key !== 'ArrowRight'
+    ) {
+      return;
+    }
+    const buttons = Array.from(nav.querySelectorAll<HTMLButtonElement>('button:not(:disabled)'));
+    if (buttons.length === 0) return;
+    const currentIndex = buttons.indexOf(document.activeElement as HTMLButtonElement);
+    if (currentIndex < 0) return;
+
+    e.preventDefault();
+    const step = e.key === 'ArrowDown' || e.key === 'ArrowRight' ? 1 : -1;
+    const nextIndex = (currentIndex + step + buttons.length) % buttons.length;
+    buttons[nextIndex].focus();
+  };
+
+  const primaryLabel = ringProgress.hasStartedCampaign
+    ? t(lang, 'title.continueCampaign')
+    : t(lang, 'title.startCampaign');
+
+  const showWordmark = phase === 'idle' || phase === 'transitioning' || introTitleVisible;
+  const showMenu = phase === 'idle' || introMenuVisible;
 
   return (
     <div
-      className="relative h-full w-full overflow-hidden"
-      style={{ backgroundColor: PALETTE.rite.inkDeep, color: PALETTE.crossphase.white }}
+      className="relative h-full w-full overflow-hidden select-none"
+      style={{
+        backgroundColor: PALETTE.title.ringCoreVoid,
+        color: PALETTE.crossphase.white,
+      }}
+      onClick={phase === 'waiting' || phase === 'intro' ? handleWaitingOrIntroInteract : undefined}
     >
-      {/* Full-bleed C0 Pylon 3 Overlook 3D Canvas */}
-      <div ref={canvasMountRef} className="absolute inset-0 z-0" />
-
-      {/* Subtle left-edge dusk legibility scrim leaving > 80% canvas clear */}
+      {/* WebGL Procedural Fractured Ring Canvas */}
       <div
-        className="pointer-events-none absolute inset-0 z-10"
+        ref={canvasMountRef}
+        className="absolute inset-0 z-0"
+        aria-hidden="true"
+      />
+
+      {/* Two-Color Diagonal CSS Fallback when WebGL fails */}
+      {webglFailed && (
+        <div
+          aria-hidden="true"
+          className="pointer-events-none absolute inset-0 z-0"
+          style={{
+            background: `linear-gradient(125deg, ${PALETTE.title.skyAxiomDeep} 0%, ${PALETTE.title.skyAxiomMid} 47%, ${PALETTE.title.seamFracture} 50%, ${PALETTE.title.skyRiteMid} 53%, ${PALETTE.title.skyRiteDeep} 100%)`,
+          }}
+        />
+      )}
+
+      {/* Subtle Bottom Gradient Scrim for Boxless Menu Legibility */}
+      <div
+        aria-hidden="true"
+        className="pointer-events-none absolute inset-x-0 bottom-0 z-10 h-[36%]"
         style={{
           background:
-            'linear-gradient(100deg, rgba(16,15,26,0.82) 0%, rgba(16,15,26,0.38) 36%, rgba(16,15,26,0) 62%)',
+            'linear-gradient(180deg, rgba(11, 11, 20, 0) 0%, rgba(11, 11, 20, 0.62) 55%, rgba(11, 11, 20, 0.88) 100%)',
         }}
       />
 
-      {/* Frameless Top-Right Indicators: Shards & Settings ONLY (zero boxed cards) */}
-      <header className="relative z-20 flex items-center justify-end gap-2 lg:gap-4 px-4 py-2.5 lg:px-8 lg:py-5">
+      {/* Main Centered Layer */}
+      <main className="relative z-20 h-full w-full">
+        {/* Waiting Gate Prompt (Silent until first tap/click/key) */}
+        {phase === 'waiting' && (
+          <div className="absolute inset-0 flex flex-col items-center justify-center px-4">
+            <button
+              type="button"
+              onClick={(e) => {
+                e.stopPropagation();
+                handleWaitingOrIntroInteract();
+              }}
+              className="tap-target px-8 py-4 font-display uppercase tracking-[0.26em] transition-opacity focus-visible:outline-2 focus-visible:outline-offset-4"
+              style={{
+                fontSize: 'clamp(16px, 2.5vh, 24px)',
+                color: PALETTE.crossphase.white,
+                outlineColor: PALETTE.title.seamFracture,
+                textShadow: '0 2px 22px rgba(11, 11, 20, 0.96)',
+                opacity: 0.92,
+              }}
+            >
+              {t(lang, 'title.pressToStart')}
+            </button>
+          </div>
+        )}
+
+        {/* Variasi 2 — "Prasasti Retak (Time Shear)" Wordmark Inside Exact Ring Core (Static, Zero Box) */}
         <div
-          className="hud-text-shadow inline-flex items-center gap-2 px-2.5 font-mono-num font-semibold"
-          style={{ fontSize: '15px', minHeight: '44px', color: PALETTE.crossphase.white }}
-          aria-label={`${saveData.shards} Shards`}
-        >
-          <ShardIcon size={18} color={PALETTE.rite.bronzeLight} />
-          <span>{saveData.shards}</span>
-        </div>
-
-        <span
-          className="block h-4 w-px"
-          style={{ backgroundColor: 'rgba(207, 198, 240, 0.30)' }}
-          aria-hidden="true"
-        />
-
-        <button
-          type="button"
-          onClick={() => {
-            soundEngine.playAxiomClick();
-            onOpenSettings();
+          className="pointer-events-none absolute inset-x-0 flex flex-col items-center justify-center text-center px-4 transition-opacity duration-500"
+          style={{
+            top: '45.5%',
+            transform: 'translateY(-50%)',
+            opacity: showWordmark ? (phase === 'transitioning' ? 0.15 : 1) : 0,
           }}
-          className="tap-target hud-text-shadow inline-flex items-center gap-2 px-3 font-semibold opacity-90 hover:opacity-100 transition-opacity"
-          style={{ fontSize: '15px', color: PALETTE.crossphase.white }}
         >
-          <SettingsIcon size={18} color={PALETTE.crossphase.seam} />
-          <span>Settings</span>
-        </button>
-      </header>
-
-      {/* Bottom-Left Wordmark & Frameless Editorial Navigation */}
-      <main className="relative z-20 flex h-[calc(100%-64px)] lg:h-[calc(100%-84px)] flex-col justify-end px-6 pb-5 lg:px-14 lg:pb-12">
-        <div className="max-w-md">
           {saveData.zeroMeridianEmblem && (
             <div
-              className="mb-1.5 inline-flex items-center gap-2 pl-2.5 font-semibold uppercase tracking-wider hud-text-shadow"
+              className="mb-1 font-ui font-semibold uppercase tracking-[0.22em]"
               style={{
-                fontSize: 'clamp(13px, 1.5vh, 14px)',
+                fontSize: 'clamp(12px, 1.45vh, 14px)',
                 color: PALETTE.rite.bronzeLight,
-                borderLeft: `3px solid ${PALETTE.rite.bronzeLight}`,
               }}
             >
               Zero-Meridian Emblem
             </div>
           )}
 
-          <h1
-            className="font-display tracking-wider"
-            style={{
-              fontSize: 'clamp(32px, 6.2vh, 64px)',
-              lineHeight: 1.0,
-              color: PALETTE.crossphase.white,
-              textShadow: '0 4px 22px rgba(14, 13, 22, 0.85)',
-            }}
-          >
-            AIZN ZERO
-          </h1>
-
-          {/* Crossphase Pale Seam Hairline */}
-          <div className="my-1.5 lg:my-2.5 flex items-center gap-3">
-            <span
-              className="block"
-              style={{ width: '76px', height: '2px', backgroundColor: PALETTE.crossphase.seam }}
-            />
-            <span
-              className="font-display uppercase tracking-[0.22em] hud-text-shadow"
-              style={{ fontSize: 'clamp(15px, 2.2vh, 22px)', color: PALETTE.crossphase.seam }}
+          {/* Monumental Marcellus Time-Shear Lockup (tight gap between AIZN and ZERO) */}
+          <div className="relative inline-block">
+            <h1 className="sr-only">AIZN ZERO Crossphase</h1>
+            <div
+              aria-hidden="true"
+              className="relative"
+              style={{
+                fontSize: 'clamp(28px, 6.2vh, 62px)',
+                lineHeight: 1.05,
+                letterSpacing: '0.14em',
+              }}
             >
-              Crossphase
-            </span>
+              {/* Invisible layout sizer so exact width/height stays rock-solid */}
+              <span className="font-display invisible whitespace-nowrap inline-flex items-baseline pl-[0.14em]">
+                <span style={{ fontSize: '1.14em' }}>A</span>IZN
+                <span className="inline-block" style={{ width: '0.38em' }} />
+                ZER<span style={{ fontSize: '1.14em' }}>O</span>
+              </span>
+
+              {/* Upper-Left Sheared Half (Axiom cool porcelain glow) */}
+              <span
+                className="font-display absolute inset-0 flex items-baseline justify-center whitespace-nowrap pl-[0.14em]"
+                style={{
+                  color: PALETTE.crossphase.white,
+                  clipPath: 'polygon(0 0, 100% 0, 100% 34%, 0 64%)',
+                  transform: 'translate(-2px, -1px)',
+                  textShadow: '0 0 22px rgba(68, 181, 167, 0.34), 0 4px 20px rgba(11, 11, 20, 0.96)',
+                }}
+              >
+                <span style={{ fontSize: '1.14em' }}>A</span>IZN
+                <span className="inline-block" style={{ width: '0.38em' }} />
+                ZER<span style={{ fontSize: '1.14em' }}>O</span>
+              </span>
+
+              {/* Lower-Right Sheared Half (Rite warm crimson glow) */}
+              <span
+                className="font-display absolute inset-0 flex items-baseline justify-center whitespace-nowrap pl-[0.14em]"
+                style={{
+                  color: PALETTE.axiom.porcelain,
+                  clipPath: 'polygon(0 64%, 100% 34%, 100% 100%, 0 100%)',
+                  transform: 'translate(2px, 1px)',
+                  textShadow: '0 0 22px rgba(216, 75, 55, 0.30), 0 4px 20px rgba(11, 11, 20, 0.96)',
+                }}
+              >
+                <span style={{ fontSize: '1.14em' }}>A</span>IZN
+                <span className="inline-block" style={{ width: '0.38em' }} />
+                ZER<span style={{ fontSize: '1.14em' }}>O</span>
+              </span>
+
+              {/* Razor-Thin Seam Shear Filament Cutting Across the Split */}
+              <svg
+                className="pointer-events-none absolute inset-0 h-full w-full overflow-visible"
+                viewBox="0 0 400 72"
+                preserveAspectRatio="none"
+                fill="none"
+              >
+                <line
+                  x1="-4"
+                  y1="47"
+                  x2="404"
+                  y2="24"
+                  stroke={PALETTE.title.seamFracture}
+                  strokeWidth="1.4"
+                  opacity="0.82"
+                />
+                <line
+                  x1="108"
+                  y1="40.5"
+                  x2="292"
+                  y2="30.2"
+                  stroke={PALETTE.title.seamCore}
+                  strokeWidth="0.9"
+                  opacity="0.94"
+                />
+              </svg>
+            </div>
           </div>
 
-          <p
-            className="mb-3 lg:mb-6 max-w-[270px] lg:max-w-md hud-text-shadow"
+          {/* Subtitle: CROSS ◆ PHASE */}
+          <div
+            aria-hidden="true"
+            className="mt-2 sm:mt-3 flex items-center justify-center gap-2.5 sm:gap-3 font-display uppercase tracking-[0.32em]"
             style={{
-              fontSize: 'clamp(14px, 1.8vh, 17px)',
-              color: 'rgba(244, 240, 232, 0.88)',
+              fontSize: 'clamp(13px, 2.0vh, 20px)',
+              color: PALETTE.title.seamFracture,
+              textShadow: '0 2px 16px rgba(11, 11, 20, 0.96)',
             }}
           >
-            {clearedCount > 0
-              ? `Campaign Progress: ${clearedCount} of ${visibleStages.length} ${
-                  visibleStages.length === 1 ? 'District' : 'Districts'
-                } Cleared`
-              : 'Where Axiom precision meets Rite liturgy across the severed canal.'}
-          </p>
+            <span>CROSS</span>
+            <span
+              className="inline-block rotate-45"
+              style={{
+                width: '6px',
+                height: '6px',
+                backgroundColor: PALETTE.title.seamFracture,
+                boxShadow: '0 0 10px rgba(207, 198, 240, 0.85)',
+              }}
+            />
+            <span>PHASE</span>
+          </div>
+        </div>
 
-          {/* Frameless Editorial Navigation List (zero stacked web-card boxes) */}
-          <nav aria-label="Main Menu" className="flex flex-col items-start gap-0.5 lg:gap-1.5 max-w-xs">
+        {/* Bottom-Center Boxless Menu (Zero Boxes, >= 44x44px Targets, Keyboard Ready) */}
+        <nav
+          ref={navRef}
+          aria-label="Main Menu"
+          onKeyDown={handleMenuKeyDown}
+          className="absolute inset-x-0 bottom-2 sm:bottom-5 lg:bottom-8 flex flex-col items-center gap-0.5 sm:gap-1.5 px-4 transition-opacity duration-500"
+          style={{
+            opacity: showMenu && phase !== 'transitioning' ? 1 : 0,
+            pointerEvents: phase === 'idle' ? 'auto' : 'none',
+          }}
+        >
+          {/* Primary Campaign Action + Next Stage Context Line */}
+          <div className="flex flex-col items-center">
             <button
               type="button"
-              onClick={() => {
-                soundEngine.playSeamWipe();
-                onOpenCampaign();
-              }}
-              className="tap-target title-editorial-btn group relative w-full pl-5 pr-6 py-2 lg:py-3 text-left font-display flex items-center justify-between"
+              disabled={phase !== 'idle'}
+              onClick={handleEnterCampaign}
+              className="tap-target px-6 py-1.5 font-display tracking-[0.1em] transition-opacity opacity-95 hover:opacity-100 focus-visible:outline-2 focus-visible:outline-offset-4"
               style={{
-                fontSize: 'clamp(19px, 2.5vh, 25px)',
+                fontSize: 'clamp(18px, 2.8vh, 28px)',
                 color: PALETTE.crossphase.white,
-                background:
-                  'linear-gradient(90deg, rgba(47, 143, 131, 0.34) 0%, rgba(47, 143, 131, 0.12) 60%, rgba(20, 19, 30, 0) 100%)',
-                borderLeft: `4px solid ${PALETTE.axiom.tealLight}`,
+                outlineColor: PALETTE.title.seamFracture,
+                textShadow: '0 2px 16px rgba(11, 11, 20, 0.95)',
+                borderBottom: `2px solid ${PALETTE.title.ringAxiomEdge}`,
               }}
             >
-              <span className="hud-text-shadow">
-                {clearedCount > 0 ? 'Continue Campaign' : 'Start Campaign'}
-              </span>
-              <span
-                className="font-ui font-semibold uppercase tracking-widest hud-text-shadow"
-                style={{ fontSize: '14px', color: PALETTE.crossphase.seam }}
-              >
-                Play
-              </span>
+              {primaryLabel}
             </button>
 
-            <button
-              type="button"
-              onClick={() => {
-                soundEngine.playRiteClick();
-                onOpenCodex();
-              }}
-              className="tap-target title-editorial-btn w-full pl-5 pr-4 py-1.5 text-left font-semibold flex items-center gap-3 opacity-90 hover:opacity-100"
+            <div
+              className="mt-1 font-ui tracking-[0.08em]"
               style={{
-                fontSize: 'clamp(15px, 1.9vh, 18px)',
-                color: PALETTE.crossphase.white,
-                borderLeft: `2px solid ${PALETTE.rite.bronzeLight}`,
+                fontSize: 'clamp(13px, 1.65vh, 16px)',
+                color: PALETTE.rite.bronzeLight,
+                textShadow: '0 2px 12px rgba(11, 11, 20, 0.95)',
               }}
             >
-              <span className="hud-text-shadow">Codex</span>
+              Stage {ringProgress.nextStageNumber} - {ringProgress.nextStageName}
+            </div>
+          </div>
+
+          {/* Secondary Boxless Menu Items */}
+          <div className="flex flex-wrap items-center justify-center gap-x-4 sm:gap-x-7 gap-y-0.5">
+            <button
+              type="button"
+              disabled={phase !== 'idle'}
+              onClick={() => guardInstantNav(onOpenCodex, 'rite')}
+              className="tap-target px-3 py-1 font-ui font-semibold tracking-[0.08em] opacity-88 hover:opacity-100 transition-opacity focus-visible:outline-2 focus-visible:outline-offset-4"
+              style={{
+                fontSize: 'clamp(14px, 1.95vh, 18px)',
+                color: PALETTE.axiom.porcelain,
+                outlineColor: PALETTE.title.seamFracture,
+                textShadow: '0 2px 12px rgba(11, 11, 20, 0.95)',
+              }}
+            >
+              {t(lang, 'title.codex')}
             </button>
 
             {gate.allowLocalDraft && (
               <button
                 type="button"
-                onClick={() => {
-                  soundEngine.playAxiomClick();
-                  onOpenLocalDraft();
-                }}
-                className="tap-target title-editorial-btn w-full pl-5 pr-4 py-1.5 text-left font-semibold flex items-center gap-3 opacity-88 hover:opacity-100"
+                disabled={phase !== 'idle'}
+                onClick={() => guardInstantNav(onOpenLocalDraft, 'axiom')}
+                className="tap-target px-3 py-1 font-ui font-semibold tracking-[0.08em] opacity-88 hover:opacity-100 transition-opacity focus-visible:outline-2 focus-visible:outline-offset-4"
                 style={{
-                  fontSize: 'clamp(15px, 1.9vh, 18px)',
-                  color: PALETTE.crossphase.white,
-                  borderLeft: `2px solid ${PALETTE.crossphase.seam}`,
+                  fontSize: 'clamp(14px, 1.95vh, 18px)',
+                  color: PALETTE.axiom.porcelain,
+                  outlineColor: PALETTE.title.seamFracture,
+                  textShadow: '0 2px 12px rgba(11, 11, 20, 0.95)',
                 }}
               >
-                <span className="hud-text-shadow">Local Draft</span>
+                {t(lang, 'title.localDraft')}
               </button>
             )}
 
             {gate.allowQuickSkirmish && (
               <button
                 type="button"
-                onClick={() => {
-                  soundEngine.playAxiomClick();
-                  onStartQuickSkirmish();
-                }}
-                className="tap-target title-editorial-btn w-full pl-5 pr-4 py-1.5 text-left font-semibold flex items-center gap-3 opacity-82 hover:opacity-100"
+                disabled={phase !== 'idle'}
+                onClick={() => guardInstantNav(onStartQuickSkirmish, 'axiom')}
+                className="tap-target px-3 py-1 font-ui font-semibold tracking-[0.08em] opacity-88 hover:opacity-100 transition-opacity focus-visible:outline-2 focus-visible:outline-offset-4"
                 style={{
-                  fontSize: 'clamp(14px, 1.75vh, 16px)',
-                  color: PALETTE.crossphase.seam,
-                  borderLeft: '2px solid rgba(207, 198, 240, 0.40)',
+                  fontSize: 'clamp(14px, 1.95vh, 18px)',
+                  color: PALETTE.axiom.porcelain,
+                  outlineColor: PALETTE.title.seamFracture,
+                  textShadow: '0 2px 12px rgba(11, 11, 20, 0.95)',
                 }}
               >
-                <span className="hud-text-shadow">Quick Skirmish</span>
+                {t(lang, 'title.quickSkirmish')}
               </button>
             )}
-          </nav>
-        </div>
+
+            <button
+              type="button"
+              disabled={phase !== 'idle'}
+              onClick={() => guardInstantNav(onOpenSettings, 'axiom')}
+              className="tap-target px-3 py-1 font-ui font-semibold tracking-[0.08em] opacity-88 hover:opacity-100 transition-opacity focus-visible:outline-2 focus-visible:outline-offset-4"
+              style={{
+                fontSize: 'clamp(14px, 1.95vh, 18px)',
+                color: PALETTE.axiom.porcelain,
+                outlineColor: PALETTE.title.seamFracture,
+                textShadow: '0 2px 12px rgba(11, 11, 20, 0.95)',
+              }}
+            >
+              {t(lang, 'title.settings')}
+            </button>
+          </div>
+        </nav>
       </main>
+
+      {/* Smooth Dark Veil for Transition Exit (no flash when reduceFlash/reducedMotion active) */}
+      <div
+        aria-hidden="true"
+        className="pointer-events-none fixed inset-0 z-30 transition-opacity duration-300"
+        style={{
+          backgroundColor: PALETTE.title.ringCoreVoid,
+          opacity: transitionVeilOpacity,
+        }}
+      />
     </div>
   );
 }
