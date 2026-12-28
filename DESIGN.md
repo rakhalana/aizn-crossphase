@@ -1,98 +1,142 @@
-# DESIGN.md - Aizn Zero: Crossphase Visual System
+# Arah Visual, HUD, VFX, Kamera & Audio (`DESIGN.md`)
 
-## 1. Visual Thesis: "Two Dialects, One Fractured City"
-
-Every interface surface, 3D character rig, environment, and effect expresses the collision between **two ways of seeing time**:
-
-- **Axiom Dialect (Projects the Future):** Porcelain (`#E9E7DF`), graphite (`#262A2E`), `1px` hairlines, vernier registration marks, dotted trajectory lines, crisp rectangular precision, straight linear UI motion.
-- **Rite Dialect (Anchors the Past):** Indigo ink (`#1B1830`), oxblood wool (`#6B1F2E`), antique bronze (`#B08A4A`), warm vellum (`#EFE8DA`), concentric seals, fabric edges, lingering ash and ink stains, rotational UI motion.
-- **Crossphase Seam (Point of Contact):** Pale lavender-white (`#CFC6F0` to `#F4F0E8`) reserved strictly for screen transitions, Crossphase reactions, and Ultimate triggers.
-
-### Surface Mode Selection per Screen
-- **Title Screen:** *Experience* (full-bleed 3D living key art at Pylon 3 dusk; typography-led vertical navigation, zero dashboard chrome).
-- **Stage Select (Zero-Meridian Map):** *Experience + Operate* (illustrated city map displaying released stages with unified names from `docs/GLOSSARY.md` and one contextual briefing sheet).
-- **Safehouse (Pre-Battle Formation & Build):** *Experience + Operate* (3D depot interior showing the active squad, formation order, and persistent hero Build controls).
-- **Battle HUD (Verified v2.4 Standard):** *Operate (High-Clarity Tactical)*:
-  - **Left Slanted Turn Order:** Parallelogram cards (`skewX(-12deg)` with counter-skewed face crops), active unit enlarged (`~1.25x`), red border on enemies, and `0%` weapon occlusion on all portraits.
-  - **Bottom Party Cards:** Half-body 3D-rendered transparent RGBA bust rising above the top card border (*frame breakout*), thin crisp HP bar with current/max numbers, and a pulsing circular Ultimate button (`ULT 100%`) beside each ready hero.
-  - **Combat Field & Action Controls:** Overhead enemy plates (name, level, weakness icon, HP bar, Stagger bar), SP rail, and illustrated action controls. All DOM buttons and HUD panels auto-hide (`0` buttons) during Ultimate cinema.
-- **Cutscenes:** *Experience (Cinema 2.35:1)* (3D blocking with establishing, two-shot, and close-up framing + faction nameplate above the dialogue box; Battle HUD uses dedicated 3D-studio 2D portraits per D7).
-- **Roster & Archive (formerly Codex):** *Read* (character showcase using full RGBA Splash Art + layered dockyard/faction BG & FG or full-body 3D view, Overview/Skills/Build/Story tabs, plus separate Archive for encountered enemies, glossary, and reaction guide).
+Dokumen ini adalah sumber kebenaran tunggal untuk seluruh presentasi visual, antarmuka pengguna, koreografi kamera, VFX, dan audio **Aizn Zero: Crossphase**. Spesifikasi teknis rig 3D dan paket 5 aset studio berada di [docs/tech/asset-pipeline.md](./docs/tech/asset-pipeline.md).
 
 ---
 
-## 2. Locked Color Tokens (`docs/08-overhaul/10-visual-compendium/palette.json`)
+## 1. Bahasa Visual: Dua Dialek Waktu
 
-Default Tailwind colors (`sky-*`, `rose-*`, `amber-*`, `slate-*`, `cyan-*`, `emerald-*`, `orange-*`) and neon cyan/crimson/amber glow palettes are **strictly forbidden** (`scripts/palette-lint.mjs`).
+Semua layar, kartu, dan efek tempur menerjemahkan tema inti dua faksi memakai 203 token warna terkunci pada `docs/08-overhaul/10-visual-compendium/palette.json` (`0` warna default Tailwind, `15/15` pasangan WCAG `>= 4.5:1`, jarak minimum antar 10 hero `ΔE00 = 16.63`) `[ADA: scripts/palette-lint.mjs, src/data/palette.ts]`.
 
-### Value Ratio Rule
-`50% midtone / 30% grounded dark / 20% light porcelain/vellum and restrained accent`. Interfaces are **not** uniformly dark.
+1. **Dialek Axiom (Memproyeksikan Masa Depan):**
+   - Permukaan porselen matte `#E9E7DF` (`0.94` alpha), garis rambut `1px` `#8E979E`, sudut tegas `2px`, tanda ukur vernier tipis, aksen kobalt `#3A5A94` atau teal instrumen `#2A7A70`, teks primer `#262A2E` (`11.67:1`), bayangan dingin `#5B6E8C`.
+   - Gerak tajam mengunci lurus, freeze-frame bersih `1-2` frame saat benturan.
+2. **Dialek Rite (Menambatkan Masa Lalu):**
+   - Permukaan tinta indigo `#1B1830` (`0.94` alpha), aksen busur perunggu `#B08A4A`, wol oxblood `#6B1F2E`, perkamen gading `#EFE8DA`, teks primer `#F4F0E8` (`15.14:1`), bayangan anggur `#4A2340`.
+   - Gerak melingkar, cap tinta dan serpihan abu hangat yang meredup perlahan sesudah benturan.
+3. **Crossphase Seam (`#CFC6F0` ke `#F4F0E8`):**
+   - Dipakai hemat untuk pembatas vertikal `2px` antara unit Axiom dan Rite pada regu campuran, reaksi Crossphase (`Fracture` / `Collapse`), dan sapuan transisi layar (`240ms`).
 
-| CSS Custom Property | Hex | Role |
-| :--- | :---: | :--- |
-| `--axiom-porcelain` | `#E9E7DF` | Primary light surface (Axiom sheets, headers, dossiers) |
-| `--axiom-graphite` | `#262A2E` | Primary dark ink on porcelain; instrument housings |
-| `--axiom-slate-mid` | `#4D565E` | Midtone labels and structural frames |
-| `--axiom-hairline` | `#8E979E` | `1px` registration lines and technical ticks |
-| `--axiom-cobalt` | `#2E4A7D` | Accessible Axiom faction accent on porcelain (`7.09:1`) |
-| `--axiom-teal` | `#1E665D` | Accessible Instrument Teal focus/active on porcelain (`5.45:1`) |
-| `--axiom-shadow` | `#5B6E8C` | 3D cel-shading shadow hue for Axiom zones |
-| `--rite-ink` | `#1B1830` | Primary dark surface (Rite sheets, deep banners) |
-| `--rite-oxblood` | `#6B1F2E` | Rite fabric fill, seal accents, warning anchors |
-| `--rite-bronze` | `#B08A4A` | Ornamental frames, abacus beads, astrolabe rings |
-| `--rite-bronze-light` | `#D6B577` | Accessible Rite highlight text on `#1B1830` (`8.80:1`) |
-| `--rite-vellum` | `#EFE8DA` | Warm light parchment surface for Rite dossiers |
-| `--rite-vermilion` | `#C8402D` | High-urgency threat telegraph and sigil spark |
-| `--rite-shadow` | `#4A2340` | 3D cel-shading shadow hue for Rite zones |
-| `--crossphase-seam` | `#CFC6F0` | Phase-shift wipe seam and reaction intersection |
-| `--crossphase-white` | `#F4F0E8` | Warm white body text on dark Rite/scrim surfaces (`15.14:1`) |
-| `--domain-kinetic` | `#D9772B` | Kinetic icon/VFX fill (`#9A4B12` on porcelain, `5.00:1`) |
-| `--domain-phase` | `#2FA39A` | Flux (`phase` ID) icon/VFX fill (`#1B6B64` on porcelain, `5.09:1`) |
-| `--domain-arcane` | `#B8323B` | Arcane icon/VFX fill (`#98222B` on porcelain, `6.53:1`) |
-| `--heal-pale` | `#BFE3C9` | Restrained healing tint (`#1E5E42` on porcelain) |
+### Tipografi Lokal (`public/fonts/*.woff2`, Nol CDN) `[ADA: src/index.css]`
+- **Display, Judul, Nama Tokoh, Banner Ultimate, Damage Rite:** `Marcellus`
+- **UI, Deskripsi Skill, Label Giliran, Dialog:** `Barlow Semi Condensed` (`400`, `500`, `600`, `700`)
+- **Angka Teknis, AV, HP, Energi, Damage Axiom:** `IBM Plex Mono` (`500`, `600`, `tabular-nums`)
+
+### Aturan Keterbacaan & Anti-Slop
+- Ukuran huruf minimum: `14px` desktop (`1920x1080`), `13px` mobile (`844x390`).
+- Target sentuh minimum semua kontrol: `44x44px` dengan jarak `>= 8px`.
+- Ruang panggung 3D terbuka minimum `72%` layar; maksimal `1` lapis bingkai bermakna per kartu.
+- Dilarang: teks komentar `//`, sudut chamfer 45 derajat massal, emoji, ikon dekoratif generik, pendaran neon ungu/sian merata, dan jargon lore pada label tombol.
 
 ---
 
-## 3. Typography & Local Offline Font Hosting
+## 2. Ikonografi SVG Kustom `[ADA: src/ui/icons/GameIcons.tsx]`
 
-- **Zero External CDN:** Never link Google Fonts in `index.html`. Host `.woff2` Latin subsets locally under `public/fonts/`.
-- **Locked Font Trio:**
-  - `--font-display`: **`Marcellus`** (inscribed serif for titles, character names, location banners, Rite damage numbers).
-  - `--font-ui`: **`Barlow Semi Condensed`** (clean technical signage for UI labels, skill copy, Axiom damage numbers, dialogue).
-  - `--font-mono`: **`IBM Plex Mono`** (strictly for Archive/Roster tables and tabular numeric telemetry).
-- **Responsive Root Scale:** `html { font-size: clamp(14px, 1.85vh, 22px); }`.
-- **Hard Minimum Sizes (`REQ-UI-002`):**
-  - On `1920x1080`: body `20px` (`1rem`), UI labels `>= 16px`, secondary captions `>= 14px`, primary buttons `20px`, titles `32-56px`, cutscene subtitles `26px`, Ultimate Cut-In title `52-66px`, damage numbers `36-68px`. **Zero computed text `< 14px`.**
-  - On `844x390` (mobile Landscape): **Zero computed text `< 13px`**, all interactive touch targets **`>= 44x44px`**.
-- **Line Measure & Contrast:** Max `60` characters per paragraph; `>= 4.5:1` contrast for all body/label text; `>= 3.0:1` for large text and graphical controls.
+Garis vektor tunggal `1.75px` dalam `24x24` viewBox (`square` cap untuk Axiom, `round` cap untuk Rite):
+- **3 Domain:** `Kinetic` (3 chevron runcing, `#D9772B` / `#9A4B12`), `Flux` (2 cincin bergeser berpotongan, `#2FA39A` / `#1B6B64`), `Arcane` (halo astrolab 8 sudut, `#B8323B` / `#98222B`).
+- **5 Role:** `Striker` (bilah ganda), `Breaker` (baji pemecah), `Disruptor` (jangka kalibrasi), `Warden` (perisai pelat), `Tactician` (cincin berpotongan garis).
+- **Status:** ikon + angka sisa giliran atau stack saja (nol teks panjang). Status penting: `Vector Lock`, `Rite Sigil`, `Beban` (pip faksi), `Hantaman Balik`, `Cangkang Celah` (lapisan kristal retak di atas bar HP), `Charging` (cincin hitung mundur + ikon Break), `Staggered`, `Stun`, `Seal`, `Hex Burn`, `Shield`, `Taunt`, `Guard`.
 
 ---
 
-## 4. Character Art, Studio 3D Assets & Frame Breaking (Locked v2.4 Standard)
+## 3. Battle HUD (`1920x1080` & `844x390`) `[TARGET: migrasi dari src/proto/ ke BattleScreen.tsx]`
 
-All 2D portraits, party busts, splash art, and Ultimate cut-ins are rendered directly from each character's canonical **Blocky-Contoured Stylized 3D Rig** (`docs/08-overhaul/06-character-standard-v24.md`) so in-game models and UI art match 1:1.
+```text
++-------------------------------------------------------------------------+
+| [Turn Order Miring (Kiri)]         [Target/Boss Bar + Weakness + Break] |
+|  / [UNIT AKTIF (1.25x)] 0 AV /                 [Auto] [1x/2x] [Pause]   |
+|  / [Musuh 1 (0% Okls)] 12 AV /                                          |
+|  / [Sekutu 2]          18 AV /     [Cincin Lantai + Ghost HP +          |
+|  / [Musuh 2]           24 AV /      Label "Tanda Terpakai" / Niat Musuh]|
+|                                                                         |
+| [4 Kartu Party Pop-Out +           [Rel SP Sempoa-Tasbih: o o o . .]    |
+|  Bar HP Tipis + Beban +            [Paksa] (Guard) (Basic) ((SKILL))    |
+|  Tombol Ultimate Bulat Menyala]                                         |
++-------------------------------------------------------------------------+
+```
 
-- **Warm Skin Lighting Law:** Studio renders place a warm upper-front-left key light (`#FFD2A2` hero / `#FFDDC0` icon) so facial skin lands cleanly in the warm peach band (never cool gray or washed white). Faction rim color stays strictly on outer cloth/metal/hair silhouettes, and emissive bloom stays localized to glowing weapon cores.
-- **Frame Breaking (Party Cards & Ultimate Cut-Ins):**
-  - **Party Cards:** Transparent RGBA half-body bust (`*_party_bust.png`) rises cleanly above the top card border without colliding with character name text.
-  - **Ultimate Cut-In (4-Layer Seam-Free Breakout):** Layered strictly back-to-front: (1) masked diagonal banner backdrop, (2) top & bottom diagonal border lines, (3) masked animated 6-frame character body (`*_ult_cutin_anim.png`, `3x2` sheet), and (4) unmasked pop-out head copy using the **exact same image source, frame index, and CSS transform** so there is `0` seam and `0` double shadow across all frames and zoom levels.
-- **Tight `64x64` HUD Portraits:** Dedicated icon render with eyes placed at the upper third (`y = 33-38%`), head filling `~80%` of frame, thinner outline (`0.0018`), enlarged specular eye catchlights, subtle character-specific head tilt, and `0%` clothing/weapon clutter. Enemy turn-order icons use dedicated tight head renders with `0%` weapon occlusion.
-- **Nesting Cap & Anti-Slop Rules (`REQ-UI-006`):** Maximum **2 container nesting levels**. Text over 3D/art uses gradient scrims, never opaque nested boxes. Use one unified corner radius across panels and three consistent game button variants (Primary, Secondary, Danger). Zero emojis, zero sparkles, zero decorative pill floods, zero `// code-comment` UI strings.
+1. **Turn Order Miring Vertikal (Kiri Atas):**
+   - Kartu parallelogram (`skewX(-12deg)`), maksimal `6` unit desktop / `5` unit mobile.
+   - Unit aktif tampil `1.25x` lebih besar dengan aksen faksi; musuh bertepi merah dengan potret kepala `64x64` (`0%` oklusi senjata).
+   - Angka **AV tampil default (`ON`)** beserta animasi pergeseran urutan saat membidik Skill.
+2. **Kartu Party (Kiri Bawah):**
+   - Potret setengah badan transparan (`party_bust.png`) keluar sedikit melewati tepi atas kartu (*pop-out*).
+   - Bar HP tipis + angka (dengan lapisan Shield), indikator **Beban** (`0` atau `1`), dan **tombol Ultimate bulat** di sudut kartu yang menyala tegas saat energi `100%` (klik/tap langsung memicu Ultimate).
+   - Garis seam vertikal `2px` `#CFC6F0` memisahkan unit Axiom dan Rite.
+3. **Info Musuh & Pratinjau Aksi:**
+   - Di atas musuh tampil: nama, ikon Domain keunggulan (`Strong` / `Weak`), bar HP + **Segmen HP Hantu** (*ghost bar*), bar **Stagger**, ikon **Cangkang Celah** bila aktif, dan ikon niat aksi musuh berikut targetnya bila musuh membawa `Vector Lock` `[TARGET]`.
+   - Sebelum konfirmasi aksi, pratinjau menampilkan secara eksplisit jika **tanda akan terpakai** (contoh: `"Rite Sigil terpakai -> Crossphase: Fracture"` atau `"1 stack Vector Lock terpakai -> Crossphase: Collapse"`), peringatan `"Cangkang Celah akan pecah"`, serta peringatan `"Hantaman Balik!"` bila tombol **Paksa** diaktifkan saat `Beban = 1`.
+4. **Rel SP & Kontrol Aksi (Kanan Bawah):**
+   - 5 manik perunggu sempoa-tasbih menampilkan SP saat ini (`+1` sorot saat Basic/Guard, `-1` getar saat Skill).
+   - 3 kontrol utama (`Guard`, `Basic`, `Skill`) dengan ikon skill SVG + label SP, ditambah toggle **Paksa** (aktif untuk Skill; menyorot biaya `10%` HP maks dan efek `Beban`).
+   - Eksekusi langsung (*direct-tap* / *double-tap*): tap 1x untuk membidik dan melihat pratinjau, tap tombol lagi atau tap musuh terkunci (atau `Space`/`Enter`) untuk mengeksekusi.
+   - Tekan tahan (long-press / hover) menampilkan kartu ringkas maksimal 2 baris.
+5. **Tipografi Damage & Total Damage Akumulatif:**
+   - Hit standar `>= 28px`, Crit `>= 38px` di `1080p` (`>= 20px` di `844x390`).
+   - Serangan multi-hit dan Ultimate menampilkan **Total Damage akumulatif** yang naik perlahan dari hit pertama sampai ledakan terakhir.
+6. **Kebersihan Layar Saat Ultimate:**
+   - Selama Ultimate berjalan, **`0` tombol DOM** boleh tampil dan tombol `Esc` dinonaktifkan sampai adegan selesai.
 
 ---
 
-## 5. Combat Camera, Ultimate Cut-In & Player Information Policy
+## 4. Koreografi Kamera, Skill & Adegan Ultimate
 
-- **Default Mode (`Show combat numbers: ON`, Decision D1):** Players see both visual previews and crisp numerical telemetry by default: HP bars with current/max numbers, Stagger bars, slanted Turn Order with AV values and shift previews, bold damage numbers (`36-68px` desktop, `22-44px` mobile), cumulative multi-hit Total Damage banners rolling up hit-by-hit, SP costs (`+1 SP` / `-1 SP`), ghost HP + Stagger break previews, and `Crossphase!` indicators.
-- **Compact Mode (`Show combat numbers: OFF`, opt-in in Settings):** Hides raw AV and detailed stat numbers during combat while preserving all visual bars, Strong/Weak arrows, ghost HP previews, and reaction callouts.
-- **Skill vs. Ultimate Cinema Law:**
-  - **Regular Skills (`~2.1s`):** Stay on **one continuous gameplay camera** (zero angle jumps) with subtle aim FOV push, directional recoil shake, 3D muzzle/impact VFX, `0.08s` hit-stop, physical recoil, and clear enemy stagger reaction.
-  - **Ultimates (`6.0-8.0s`):** Run **2 strict sequential phases**: Phase A (`0.00-1.15s`: animated 6-frame breakout Cut-In + slow push-in `1.00->1.08` + eye glint + bold optical reticle `196px`/`118px` + `0.05s` lock hold + aggressive `~2.95x` eye-anchored zoom + pre-flash weapon tracer + 2-3 frame faction flash) followed by Phase B (3D gesture close-up keeping eyes and weapon core both visible -> Domain Shift -> climax + 2-frame impact frame -> Reality Shatter + rolling cumulative Total Damage). Zero DOM buttons appear during Ultimate cinema.
-- **Localization (`EN` / `ID`, Decision D6):** All UI copy, tooltips, tutorials, and settings support English and Bahasa Indonesia; proper nouns remain untranslated.
+### 4.1 Kamera Pertempuran & Cutscene
+- **Over-the-Shoulder (OTS):** Kamera utama saat giliran pemain; hero aktif di kiri-depan, musuh terbaca besar di tengah-kanan.
+- **Support View:** Mengarah ke formasi sekutu saat memakai heal/shield/Guard.
+- **Overview:** Sudut lebar tanpa tumpuk siluet musuh (formasi bulan sabit berjenjang).
+- **Cutscene 3D:** Establishing shot -> two-shot -> close-up OTS (`2.0m - 3.2m`) sehingga 8 ekspresi wajah UV dan kedipan terlihat jelas; letterbox tipis `7%` atas/bawah, scrim bawah `#14131E` (`0.86` alpha), papan nama beraksen faksi, maksimal 2 baris dialog (`26px` desktop / `18px` mobile).
+
+### 4.2 Pemisahan Skill Biasa vs Ultimate `[ADA: src/proto/]` `[TARGET: game utama]`
+- **Skill Biasa (`~1.8 - 2.2 s`, Wajib 1 Kamera Gameplay Kontinu):**
+  - Tanpa perpindahan kamera; hanya dorongan FOV halus (`39 -> 36.5`) dan shake terarah.
+  - Bobot benturan dicapai lewat muzzle/weapon VFX 3D, **hit-stop `0.08 s` (`80 ms`)**, recoil realistis senjata dan torso, serta **stagger fisik musuh** (terdorong mundur `+1.0 - 1.25 m` + miring + hit-flash putih singkat).
+- **Ultimate (`6.0 - 8.0 s`, 2 Fase Berurutan):**
+  1. **Fase A (`0.00 - 1.15 s`): Cut-In 4-Lapis Frame-Breakout + Zoom-Lock Mata:**
+     - 4 lapis (belakang ke depan): latar banner dimask + judul `Marcellus` `44-52px` -> garis bingkai diagonal -> badan 6-frame RGBA hidup bermask -> salinan kepala 6-frame tanpa mask dengan sumber dan matriks transform identik (kepala keluar menembus garis atas banner tanpa sambungan atau bayangan ganda).
+     - Dorongan kamera halus (`1.00 -> 1.08`), pendar mata faksi, senjata miring diagonal tidak menutupi dada/wajah.
+     - Retikel tebal (`196px` desktop / `118px` mobile) mengunci tepat di mata -> **jeda hentakan `0.05 s`** -> zoom agresif **`2.95x`** ke titik mata + garis tembakan tipis -> kilatan warna faksi `2-3` frame (dilembutkan menjadi transisi gelap tipis saat **`Kurangi Kilatan`** aktif).
+  2. **Fase B (`1.15 s - akhir`): Close-Up Mekanis & Adegan Ultimate:**
+     - Close-up gestur mekanis/taktil khas hero yang menampilkan **mata dan inti senjata/fokus bersamaan** (wajah tidak terpotong).
+     - Iris wipe menuju **Adegan Ultimate** (ruang konseptual khusus hero dengan arena utama disembunyikan sementara -> `15-25` DC) -> klimaks serangan + **2-frame Anime Impact Frame** + Total Damage akumulatif -> kembali mulus ke arena.
 
 ---
 
-## 6. Motion, Accessibility & Audio Signature
+## 5. Bahasa VFX ("Sains Memproyeksi, Liturgi Meninggalkan Jejak")
 
-- **UI Motion & Flash Safety:** Screen transitions wipe via a pale `#CFC6F0` Crossphase seam (`320ms`); Axiom selections snap linearly (`120ms cubic-bezier(0.2, 0, 0, 1)`); Rite selections pivot rotationally (`180ms cubic-bezier(0.16, 1, 0.3, 1)`). Settings provide independent toggles for **`Kurangi Kilatan` (Reduce Flash)**, **`Reduced FX`**, **Screen Shake**, and **Hit-Stop**, honoring `prefers-reduced-motion`. Never use `transition: all`.
-- **Audio Architecture (Decision D5):** Local offline-rendered `.wav`/`.ogg` files under `public/assets/audio/` drive BGM loops, battle SFX (8 synced cues per Ultimate, 4 per Skill), UI clicks/chimes, and location ambience through WebAudio `AudioBuffer` playback, keeping the procedural synthesizer strictly as a fallback.
+- **Hukum Siluet:** Tidak ada VFX yang boleh menutupi wajah karakter `> 0.15 s`. Semua tanda status ditempatkan di lantai kaki, pinggang, atau samping bahu.
+- **Larangan:** Nol bola `wireframe: true`, nol torus neon polos, nol alokasi geometri/material saat runtime (semua pakai object pool; maks `48` partikel aksi biasa, `96` partikel Ultimate/Crossphase).
+- **3 Domain:**
+  - `Kinetic` (`#D9772B` / `#F2C58A`): garis bidik lurus, percikan pipih searah hantaman, bekas gesek lantai.
+  - `Flux` (`#2FA39A` / `#A9E0D8`): dua *afterimage* siluet tipis, bidang geser tajam, riak menyusut.
+  - `Arcane` (`#B8323B` / `#E8A27A`): busur perunggu berputar, cincin tinta mekar di belakang target, serpihan abu lambat.
+- **Status & Reaksi:**
+  - `Vector Lock`: retikel 3 sudut `#2A7A70` di luar siluet pinggang-bahu + garis bidik putus-putus saat membidik.
+  - `Rite Sigil`: cincin ukiran `#B08A4A` di lantai kaki + cap segel di samping bahu (`offset 0.42 m`).
+  - `Crossphase: Fracture`: 2 bidang kaca `#CFC6F0` memotong diagonal lalu pecah menjadi `12-18` serpihan pipih + garis belahan lantai.
+  - `Crossphase: Collapse`: garis lurus menembus cincin lantai, membuka retakan `#CFC6F0`/`#382D54` + gelombang debu datar.
+  - `Cangkang Celah`: pelat kristal pucat `#CFC6F0` mengelilingi musuh anomali; meredam pukulan biasa dengan bunyi tumpul dan pecah hancur saat terkena Crossphase.
+  - `Shield`: lengkung Fresnel tipis `120` derajat menghadap musuh (opasitas tengah `<= 0.08`, tepi `0.48`).
+
+---
+
+## 6. Spesifikasi Layar Meta & Settings
+
+| Layar | Arah Desain | Status |
+| :--- | :--- | :---: |
+| **Loading** | Progress bar dari loader aset, tip ringkas, key art. | `[TARGET]` |
+| **Title (`C0`)** | Diorama 3D atap Pylon 3 dengan pose khas hero (nol A-pose), logo `Marcellus`, tombol `Continue`, `Start`, `Settings`; `> 75%` ruang untuk panggung 3D. | `[ADA]` dasar di `TitleScreen.tsx`; `[TARGET]` pose & polesan akhir |
+| **Map** | Ilustrasi kota berbasis Sungai Cinder, node memakai nama tunggal stage (`stage-01`..`stage-10`) + bintang `0-3`, sheet detail dengan tombol Mulai selalu terlihat di `844x390`. | `[TARGET]` upgrade dari diagram `StageSelectScreen.tsx` |
+| **Safehouse (`C0b`)** | Interior Depot Trem Kanal Cinder (`C0b`), kamera menggeser ke sudut personal hero, pengatur urutan formasi & Build (`Level`, `Tuning`, `Focus`, `Overdrive`), serta pemilih regu mulai Stage 4. | `[ADA]` dasar di `PreBattlePrepScreen.tsx`; `[TARGET]` Build permanen |
+| **Roster & Archive** | **Roster:** tampilan hero-first (`splash_cutout` + `splash_bg`, tombol inspeksi 3D, tab `Overview / Skills / Build / Story`). **Archive:** bestiary musuh, glosarium, panduan reaksi, catatan cerita. | `[TARGET]` memecah `CodexScreen.tsx` |
+| **Hasil & Kalah** | Layar hasil penuh dengan animasi XP/Level/bintang dan 1 tombol utama. Layar kalah menampilkan penyebab, `1` saran taktis dari log battle, dan tombol utama `Retry`. | `[TARGET]` |
+| **Settings (6 Kategori)** | Gameplay (**`Show combat numbers` default `ON`** / mode Ringkas, kecepatan default, auto-skip cutscene lama); Tampilan (Kualitas `Low/Standard/High`, **`Kurangi Efek`**, skala HUD); Aksesibilitas (**`Kurangi Kilatan`**, screen shake, hit-stop, mode buta warna, kecepatan teks); Audio (`Master/BGM/SFX/Voice`); Bahasa (`ID`/`EN`); Data (`Export/Import/Reset`). | `[TARGET]` perluasan `SettingsModal.tsx` |
+
+---
+
+## 7. Arah Audio Lokal
+
+Audio utama memakai berkas `.wav` / `.ogg` lokal di `public/assets/audio/` dengan mixer Web Audio (`src/audio/SoundEngine.ts`); synth oscillator hanya cadangan bila berkas belum tersedia `[ADA: 8 cue .wav Kaelen di public/assets/audio/proto/]` `[TARGET: paket penuh BGM & 10 hero]`.
+- **BGM (`.ogg`):** *Meridian Dusk* (Title/Map/Safehouse, `92 BPM`), *Crossphase Vector* (Battle standar, `134 BPM`), *Severed Meridian* (Boss, `148 BPM`, duck `-8 dB` saat Adegan Ultimate), jingle menang/kalah, dan ambience lokasi (termasuk hilangnya nada dengung Pylon 3 di Stage 1).
+- **UI Foley Dua Dialek:** klik kaliper mekanis kering (Axiom), ketukan kertas-kayu/denting perunggu lembut (Rite), gesekan manik SP, dan kunci logam-kaca saat Ultimate siap.
+- **SFX Tempur:** per hero `6-8` cue (gestur mekanis, charge, retikel lock, flash, fire, multi-hit, detonasi), ditambah bunyi tumpul Cangkang Celah dan pecahnya saat Crossphase.
