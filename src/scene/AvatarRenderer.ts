@@ -4,6 +4,15 @@ import { DOMAIN_META } from '../data/domains';
 import { CHARACTER_PALETTES, PALETTE } from '../data/palette';
 import { loadModelManifest, loadOptionalActorModel } from './ModelAssetLoader';
 
+const STUDIO_PORTRAIT_URLS: Record<string, string> = {
+  kaelen: '/assets/proto/kaelen_portrait.png',
+  enemy_rail_hound: '/assets/proto/hound_portrait.png',
+};
+
+const STUDIO_PARTY_BUST_URLS: Record<string, string> = {
+  kaelen: '/assets/proto/kaelen_party_bust.png',
+};
+
 const avatarCache = new Map<string, string>();
 const rendered3DIds = new Set<string>();
 const pendingRenders = new Map<string, Promise<string>>();
@@ -313,6 +322,11 @@ function schedule3DBustRender(combatantId: string): Promise<string> {
  * upgrades registered Stage 1 VRM/GLB combatants to live-rendered 3D busts (REQ-CHR-006).
  */
 export function getCharacterAvatarDataUrl(combatantId: string): string {
+  const studioUrl = STUDIO_PORTRAIT_URLS[combatantId];
+  if (studioUrl) {
+    return studioUrl;
+  }
+
   const cached = avatarCache.get(combatantId);
   if (cached) {
     if (!rendered3DIds.has(combatantId)) {
@@ -325,6 +339,10 @@ export function getCharacterAvatarDataUrl(combatantId: string): string {
   avatarCache.set(combatantId, fallback);
   void schedule3DBustRender(combatantId);
   return fallback;
+}
+
+export function getPartyBustAvatarUrl(combatantId: string): string {
+  return STUDIO_PARTY_BUST_URLS[combatantId] ?? getCharacterAvatarDataUrl(combatantId);
 }
 
 export const getCleanAvatarUrl = getCharacterAvatarDataUrl;

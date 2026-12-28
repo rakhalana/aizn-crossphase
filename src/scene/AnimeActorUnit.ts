@@ -4,7 +4,13 @@ import { DOMAIN_META } from '../data/domains';
 import { PALETTE, getFactionShadowTintHex } from '../data/palette';
 import type { Faction, TeamId, UnitState } from '../engine/types';
 import type { AnimeOutlineInstance, AnimeToonMaterialInstance } from './AnimeToonMaterial';
+import { createBlockyHeroRig, hasBlockyHeroRig } from './heroes';
 import { loadOptionalActorModel } from './ModelAssetLoader';
+import {
+  type BlockyHeroClipName,
+  type BlockyHeroRigInstance,
+  mapVrmEmotionToBlockyExpression,
+} from './rig/blockyRigKit';
 import { buildStylizedActorRig, type RigAssembly } from './StylizedActorBuilder';
 
 export type ActorPose = 'idle' | 'attack' | 'cast' | 'hit' | 'channel' | 'ko';
@@ -421,6 +427,7 @@ export class AnimeActorUnit {
   private baseFacingY: number;
 
   private rig: RigAssembly;
+  private blockyHero: BlockyHeroRigInstance | null = null;
   private customVrm: VRM | null = null;
   private headBone: THREE.Object3D | null = null;
   private customRoot: THREE.Group | null = null;
@@ -707,8 +714,64 @@ export class AnimeActorUnit {
     this.hexBurnGroup.visible = false;
     this.group.add(this.hexBurnGroup);
 
-    // 12. Asynchronously upgrade to real VRM / GLB model from manifest.json
-    void this.tryUpgradeToCustomModel(unit.characterId, unit.unitId, unit.faction);
+    // 12. Prefer promoted in-house Blocky-Stylized v2.4 Hero Rig when available (e.g. Kaelen Stage 1!)
+    if (hasBlockyHeroRig(unit.characterId)) {
+      this.mountBlockyHeroRig(unit.characterId, unit.unitId);
+    } else {
+      // Fallback: asynchronously upgrade to VRM / GLB model from manifest.json
+      void this.tryUpgradeToCustomModel(unit.characterId, unit.unitId, unit.faction);
+    }
+  }
+
+  private mountBlockyHeroRig(characterId: string, unitId: string): void {
+    const hero = createBlockyHeroRig(characterId, this.enableOutlines);
+    if (!hero) return;
+
+    this.actorPivot.remove(this.rig.modelRoot);
+    this.rig.disposables.forEach((d) => d.dispose());
+
+    this.blockyHero = hero;
+    this.customRoot = hero.root;
+    this.headBone = hero.headBone;
+    this.headHeight = hero.headHeight;
+
+    const hitList: THREE.Object3D[] = [];
+    hero.root.traverse((obj) => {
+      if ((obj as THREE.Mesh).isMesh) {
+        obj.userData.unitId = unitId;
+        hitList.push(obj);
+      }
+    });
+    this.hitTargets = hitList;
+
+    this.mixer = new THREE.AnimationMixer(hero.root);
+    for (const [clipName, clip] of Object.entries(hero.clips)) {
+      const action = this.mixer.clipAction(clip);
+      this.animActions.set(clipName.toLowerCase(), action);
+    }
+    this.playBlockyClip('idle', true);
+    hero.setExpression('determined');
+    hero.groundFeetToFloor(0);
+
+    this.actorPivot.add(hero.root);
+    this.modelReady = true;
+  }
+
+  private playBlockyClip(name: BlockyHeroClipName, loop: boolean): void {
+    if (!this.blockyHero || !this.mixer) return;
+    const key = name.toLowerCase();
+    const target = this.animActions.get(key);
+    if (!target) return;
+    if (this.activeClipName === key && loop) return;
+
+    for (const action of this.animActions.values()) {
+      if (action !== target) action.fadeOut(0.12);
+    }
+    target.reset();
+    target.setLoop(loop ? THREE.LoopRepeat : THREE.LoopOnce, loop ? Infinity : 1);
+    target.clampWhenFinished = !loop;
+    target.fadeIn(0.12).play();
+    this.activeClipName = key;
   }
 
   private async tryUpgradeToCustomModel(
@@ -799,6 +862,9 @@ export class AnimeActorUnit {
   }
 
   public getHeadWorldPosition(target = new THREE.Vector3()): THREE.Vector3 {
+    if (this.blockyHero) {
+      return this.blockyHero.getHeadWorldPosition(target);
+    }
     if (this.headBone) {
       this.headBone.getWorldPosition(target);
       target.y += 0.24;
@@ -810,6 +876,9 @@ export class AnimeActorUnit {
   }
 
   public getCenterWorldPosition(target = new THREE.Vector3()): THREE.Vector3 {
+    if (this.blockyHero) {
+      return this.blockyHero.getCenterWorldPosition(target);
+    }
     this.group.getWorldPosition(target);
     target.y += Math.min(1.18, this.headHeight * 0.62);
     return target;
@@ -866,6 +935,10 @@ export class AnimeActorUnit {
 
   public setOutlinesEnabled(enabled: boolean): void {
     this.enableOutlines = enabled;
+    if (this.blockyHero) {
+      this.blockyHero.setOutlinesEnabled(enabled);
+      return;
+    }
     for (const mesh of this.activeOutlineMeshes) {
       mesh.visible = enabled;
     }
@@ -895,6 +968,11 @@ export class AnimeActorUnit {
   public setExpression(emotion: VrmExpressionName, weight = 1.0): void {
     this.targetEmotion = emotion;
     this.emotionWeight = Math.max(0, Math.min(1, weight));
+    if (this.blockyHero) {
+      this.blockyHero.setExpression(
+        weight > 0.05 ? mapVrmEmotionToBlockyExpression(emotion) : 'neutral',
+      );
+    }
   }
 
   public setLipSync(vowel: VrmVowelName | null, weight = 0.72): void {
@@ -924,7 +1002,13 @@ export class AnimeActorUnit {
       this.lungeVector.normalize().multiplyScalar(travel);
     }
     this.setExpression('angry', 0.75);
-    this.playGlbClip('attack_lunge', false);
+    if (this.blockyHero) {
+      this.blockyHero.setChargeLevel(0.65);
+      this.blockyHero.setExpression('focused');
+      this.playBlockyClip('skill', false);
+    } else {
+      this.playGlbClip('attack_lunge', false);
+    }
   }
 
   public triggerCastLift(duration = 0.45, isUltimate = false): void {
@@ -932,8 +1016,13 @@ export class AnimeActorUnit {
     this.poseTimer = 0;
     this.castLiftDuration = Math.max(0.2, duration);
     this.castLiftTimer = this.castLiftDuration;
-    this.castLiftHeight = isUltimate ? 0.34 : 0.16;
+    this.castLiftHeight = this.blockyHero ? 0 : isUltimate ? 0.34 : 0.16;
     this.setExpression(isUltimate ? 'angry' : 'relaxed', 0.75);
+    if (this.blockyHero) {
+      this.blockyHero.setChargeLevel(isUltimate ? 1.5 : 0.7);
+      this.blockyHero.setExpression(isUltimate ? 'shout' : 'determined');
+      this.playBlockyClip(isUltimate ? 'ultimate' : 'skill', false);
+    }
   }
 
   public triggerHitRecoil(sourcePos: THREE.Vector3, isCrit = false): void {
@@ -949,7 +1038,12 @@ export class AnimeActorUnit {
       this.recoilVector.set(this.team === 'teamA' ? -0.25 : 0.25, 0, 0);
     }
     this.setExpression('surprised', 0.85);
-    this.playGlbClip('hit_react', false);
+    if (this.blockyHero) {
+      this.blockyHero.setExpression('hurt');
+      this.playBlockyClip('hit', false);
+    } else {
+      this.playGlbClip('hit_react', false);
+    }
   }
 
   public setTargetState(isValid: boolean, isSelected: boolean): void {
@@ -1019,8 +1113,12 @@ export class AnimeActorUnit {
 
     if (this.hitFlash > 0) {
       this.hitFlash = Math.max(0, this.hitFlash - dt * 5.2);
-      for (const mat of this.activeToonMaterials) {
-        mat.setHitFlash(this.hitFlash);
+      if (this.blockyHero) {
+        this.blockyHero.setHitFlash(this.hitFlash);
+      } else {
+        for (const mat of this.activeToonMaterials) {
+          mat.setHitFlash(this.hitFlash);
+        }
       }
     }
 
@@ -1038,7 +1136,12 @@ export class AnimeActorUnit {
       if (this.lungeTimer === 0 && this.currentPose === 'attack') {
         this.currentPose = 'idle';
         this.setExpression('neutral', 0);
-        this.playGlbClip('idle', true);
+        if (this.blockyHero) {
+          this.blockyHero.setChargeLevel(0);
+          this.playBlockyClip(this.isActiveTurn ? 'ready' : 'idle', true);
+        } else {
+          this.playGlbClip('idle', true);
+        }
       }
     }
 
@@ -1049,6 +1152,10 @@ export class AnimeActorUnit {
       if (this.castLiftTimer === 0 && this.currentPose === 'cast') {
         this.currentPose = 'idle';
         this.setExpression('neutral', 0);
+        if (this.blockyHero) {
+          this.blockyHero.setChargeLevel(0);
+          this.playBlockyClip(this.isActiveTurn ? 'ready' : 'idle', true);
+        }
       }
     }
 
@@ -1060,7 +1167,11 @@ export class AnimeActorUnit {
       if (this.recoilTimer === 0 && this.currentPose === 'hit') {
         this.currentPose = 'idle';
         this.setExpression('neutral', 0);
-        this.playGlbClip('idle', true);
+        if (this.blockyHero) {
+          this.playBlockyClip(this.isActiveTurn ? 'ready' : 'idle', true);
+        } else {
+          this.playGlbClip('idle', true);
+        }
       }
     }
 
@@ -1107,7 +1218,21 @@ export class AnimeActorUnit {
       this.channelRing.scale.set(pulse, pulse, 1);
     }
 
-    if (this.customVrm) {
+    if (this.blockyHero) {
+      if (this.currentPose === 'idle' && this.alive) {
+        this.playBlockyClip(this.isActiveTurn ? 'ready' : 'idle', true);
+      }
+      this.mixer?.update(dt);
+      if (!this.alive || this.currentPose === 'ko') {
+        this.actorPivot.position.y = THREE.MathUtils.lerp(this.actorPivot.position.y, -0.32, 0.12);
+        this.actorPivot.rotation.x = THREE.MathUtils.lerp(this.actorPivot.rotation.x, -1.25, 0.12);
+      } else {
+        this.actorPivot.position.y = THREE.MathUtils.lerp(this.actorPivot.position.y, 0, 0.2);
+        this.actorPivot.rotation.x = THREE.MathUtils.lerp(this.actorPivot.rotation.x, 0, 0.2);
+        this.blockyHero.groundFeetToFloor(0);
+      }
+      this.blockyHero.updateLookAndToon(dt, elapsed, this.lookAtWorldTarget, this.alive);
+    } else if (this.customVrm) {
       this.updateVrmRig(dt, elapsed);
     } else if (this.mixer) {
       this.mixer.update(dt);
@@ -1607,7 +1732,10 @@ export class AnimeActorUnit {
     this.disposed = true;
     this.mixer?.stopAllAction();
     this.mixer = null;
-    if (this.customRoot) {
+    if (this.blockyHero) {
+      this.blockyHero.dispose();
+      this.blockyHero = null;
+    } else if (this.customRoot) {
       this.customDisposables.forEach((d) => d.dispose());
       this.customDisposables = [];
     } else {
