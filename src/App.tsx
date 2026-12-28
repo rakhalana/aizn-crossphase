@@ -6,6 +6,7 @@ import {
   getContentGate,
   isStageReleased,
 } from './config/contentGate';
+import { t } from './data/i18n';
 import { getStageByNumber } from './data/stages';
 import { generateStageWaveRosters } from './engine/battleEngine';
 import type {
@@ -48,8 +49,9 @@ const LocalDraftScreen = lazy(() =>
 const PreBattlePrepScreen = lazy(() =>
   import('./ui/screens/PreBattlePrepScreen').then((m) => ({ default: m.PreBattlePrepScreen })),
 );
+const loadStageSelectScreen = () => import('./ui/screens/StageSelectScreen');
 const StageSelectScreen = lazy(() =>
-  import('./ui/screens/StageSelectScreen').then((m) => ({ default: m.StageSelectScreen })),
+  loadStageSelectScreen().then((m) => ({ default: m.StageSelectScreen })),
 );
 
 type AppRoute =
@@ -293,6 +295,9 @@ export default function App() {
     <TitleScreen
       saveData={saveData}
       contentGate={contentGate}
+      onPreloadCampaign={() => {
+        void loadStageSelectScreen();
+      }}
       onOpenCampaign={() => navigateRoute('stage_select')}
       onOpenLocalDraft={() => navigateRoute('local_draft')}
       onStartQuickSkirmish={launchQuickSkirmish}
@@ -385,9 +390,20 @@ export default function App() {
     );
   }
 
+  const loadingLabel =
+    route === 'stage_select'
+      ? t(saveData.settings.language, 'loading.map')
+      : route === 'codex'
+        ? t(saveData.settings.language, 'loading.codex')
+        : route === 'prep'
+          ? t(saveData.settings.language, 'loading.prep')
+          : route === 'local_draft'
+            ? t(saveData.settings.language, 'loading.draft')
+            : t(saveData.settings.language, 'loading.title');
+
   return (
     <>
-      <Suspense fallback={<LoadingScreen language={saveData.settings.language} />}>
+      <Suspense fallback={<LoadingScreen language={saveData.settings.language} label={loadingLabel} />}>
         {screen}
       </Suspense>
       {seamWipeKey > 0 && (

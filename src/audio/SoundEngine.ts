@@ -19,6 +19,12 @@ export class SoundEngine {
   private stepTimer: number | null = null;
   private stepIndex = 0;
 
+  // Title Screen ambient Pylon drone + subtle clockwork tick
+  private titleDroneOscA: OscillatorNode | null = null;
+  private titleDroneOscB: OscillatorNode | null = null;
+  private titleDroneGain: GainNode | null = null;
+  private titleTickTimer: number | null = null;
+
   public setMuted(muted: boolean): void {
     this.muted = muted;
     this.syncBgmGain();
@@ -91,6 +97,9 @@ export class SoundEngine {
   }
 
   public setMusicTheme(theme: BgmTheme): void {
+    if (theme === 'none') {
+      this.stopTitleAmbience();
+    }
     if (this.activeTheme === theme) return;
     this.activeTheme = theme;
     if (this.stepTimer !== null && typeof window !== 'undefined') {
@@ -593,9 +602,92 @@ export class SoundEngine {
     this.noiseBurst(0.32, 0.14, 1400, 0.18);
   }
 
-  /** Ultra-subtle jammed clock escapement tick for the Pylon 3 micro time-stutter. */
+  /** Ultra-subtle jammed clock escapement tick for Pylon 3 events. */
   public playTitleTimeStutter(): void {
-    this.tone({ type: 'square', startFreq: 720, endFreq: 420, duration: 0.022, gain: 0.028 });
+    this.tone({ type: 'square', startFreq: 720, endFreq: 420, duration: 0.022, gain: 0.026 });
+  }
+
+  /** Occasional distant hollow bronze parish bell for the Title Screen Rite skyline. */
+  public playTitleDistantBell(): void {
+    this.tone({ type: 'sine', startFreq: 196, endFreq: 193, duration: 1.55, gain: 0.055 });
+    this.tone({ type: 'triangle', startFreq: 293.66, endFreq: 289, duration: 1.15, gain: 0.024, delay: 0.02 });
+  }
+
+  /**
+   * Starts soft layered Title Screen ambience (low Pylon hum + subtle clockwork tick).
+   * Respects muted, bgmMuted, bgmVolume, and sfxVolume cleanly.
+   */
+  public startTitleAmbience(): void {
+    if (typeof window === 'undefined') return;
+    if (this.titleDroneGain || this.titleTickTimer !== null) return;
+
+    const ctx = this.ensureContext(true);
+    if (ctx && this.bgmGain) {
+      const now = ctx.currentTime;
+      const droneGain = ctx.createGain();
+      droneGain.gain.setValueAtTime(0.0001, now);
+      droneGain.gain.linearRampToValueAtTime(0.18, now + 1.2);
+      droneGain.connect(this.bgmGain);
+
+      const filter = ctx.createBiquadFilter();
+      filter.type = 'lowpass';
+      filter.frequency.setValueAtTime(165, now);
+      filter.connect(droneGain);
+
+      const oscA = ctx.createOscillator();
+      oscA.type = 'sine';
+      oscA.frequency.setValueAtTime(55, now);
+      oscA.connect(filter);
+      oscA.start(now);
+
+      const oscB = ctx.createOscillator();
+      oscB.type = 'triangle';
+      oscB.frequency.setValueAtTime(82.41, now);
+      const gainB = ctx.createGain();
+      gainB.gain.setValueAtTime(0.32, now);
+      oscB.connect(gainB);
+      gainB.connect(filter);
+      oscB.start(now);
+
+      this.titleDroneOscA = oscA;
+      this.titleDroneOscB = oscB;
+      this.titleDroneGain = droneGain;
+    }
+
+    // Subtle soft clockwork tick every ~1.35s (strictly quiet & follows sfxVolume/muted)
+    let tickToggle = false;
+    this.titleTickTimer = window.setInterval(() => {
+      if (this.muted || this.sfxVolume <= 0) return;
+      tickToggle = !tickToggle;
+      this.tone({
+        type: 'triangle',
+        startFreq: tickToggle ? 920 : 760,
+        endFreq: tickToggle ? 640 : 540,
+        duration: 0.018,
+        gain: 0.016,
+      });
+    }, 1350);
+  }
+
+  public stopTitleAmbience(): void {
+    if (this.titleTickTimer !== null && typeof window !== 'undefined') {
+      window.clearInterval(this.titleTickTimer);
+      this.titleTickTimer = null;
+    }
+    if (this.ctx && this.titleDroneGain) {
+      try {
+        const now = this.ctx.currentTime;
+        this.titleDroneGain.gain.cancelScheduledValues(now);
+        this.titleDroneGain.gain.setTargetAtTime(0.0001, now, 0.08);
+        this.titleDroneOscA?.stop(now + 0.2);
+        this.titleDroneOscB?.stop(now + 0.2);
+      } catch {
+        // Ignore already stopped nodes
+      }
+    }
+    this.titleDroneOscA = null;
+    this.titleDroneOscB = null;
+    this.titleDroneGain = null;
   }
 }
 

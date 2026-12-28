@@ -18,6 +18,7 @@ import type { GameSettings, SaveData } from '../../storage/saveStore';
 interface TitleScreenProps {
   saveData: SaveData;
   contentGate?: ContentGateConfig;
+  onPreloadCampaign?: () => void;
   onOpenCampaign: () => void;
   onOpenLocalDraft: () => void;
   onStartQuickSkirmish: () => void;
@@ -58,6 +59,7 @@ function prefersReducedMotionNow(): boolean {
 export function TitleScreen({
   saveData,
   contentGate,
+  onPreloadCampaign,
   onOpenCampaign,
   onOpenLocalDraft,
   onStartQuickSkirmish,
@@ -114,14 +116,19 @@ export function TitleScreen({
     preload3DAvatars(['kaelen', 'enemy_rail_hound']);
   }, []);
 
-  // Keep browser silent during initial waiting phase; start menu BGM once unlocked
+  // Keep browser silent during initial waiting phase; start soft Title ambience + preload Map once idle
   useEffect(() => {
     if (phase === 'waiting') {
       soundEngine.setMusicTheme('none');
+      soundEngine.stopTitleAmbience();
     } else if (phase === 'idle') {
       soundEngine.setMusicTheme('menu');
+      soundEngine.startTitleAmbience();
+      onPreloadCampaign?.();
+    } else if (phase === 'transitioning') {
+      soundEngine.stopTitleAmbience();
     }
-  }, [phase]);
+  }, [phase, onPreloadCampaign]);
 
   // Mount & cleanly dispose the standalone procedural Title scene
   useEffect(() => {
@@ -138,6 +145,7 @@ export function TitleScreen({
       reduceFlash,
       onWebGLUnavailable: () => setWebglFailed(true),
       onTimeStutter: () => soundEngine.playTitleTimeStutter(),
+      onDistantBell: () => soundEngine.playTitleDistantBell(),
     });
     sceneRef.current = scene;
     window.__AIZN_TITLE_DIAG__ = () => sceneRef.current?.getDiagnostics() ?? null;
@@ -164,12 +172,13 @@ export function TitleScreen({
     sceneRef.current?.setAccessibility(reducedMotion, reduceFlash);
   }, [reducedMotion, reduceFlash]);
 
-  // Cleanup any pending intro/transition timers & audio on unmount
+  // Cleanup any pending intro/transition timers & ambient audio on unmount
   useEffect(() => {
     return () => {
       clearScheduledTimers();
       cancelIntroAudioRef.current?.();
       cancelIntroAudioRef.current = null;
+      soundEngine.stopTitleAmbience();
     };
   }, [clearScheduledTimers]);
 
@@ -241,27 +250,29 @@ export function TitleScreen({
     if (isTransitioningRef.current || phase !== 'idle') return;
     isTransitioningRef.current = true;
     clearScheduledTimers();
+    onPreloadCampaign?.();
 
     if (reducedMotion) {
       soundEngine.playSeamWipe();
-      setTransitionVeilOpacity(1);
+      setTransitionVeilOpacity(0.55);
       timersRef.current.push(
         window.setTimeout(() => {
           onOpenCampaign();
-        }, 220),
+        }, 140),
       );
       return;
     }
 
     soundEngine.playTitleEnterTransition();
     setPhase('transitioning');
+    // Seamless fly-through straight into preloaded Map (zero black dead gap!)
     timersRef.current.push(
-      window.setTimeout(() => setTransitionVeilOpacity(1), 460),
+      window.setTimeout(() => setTransitionVeilOpacity(0.45), 540),
       window.setTimeout(() => {
         onOpenCampaign();
-      }, 800),
+      }, 680),
     );
-  }, [phase, clearScheduledTimers, reducedMotion, onOpenCampaign]);
+  }, [phase, clearScheduledTimers, reducedMotion, onOpenCampaign, onPreloadCampaign]);
 
   const guardInstantNav = (fn: () => void, clickKind: 'axiom' | 'rite') => {
     if (isTransitioningRef.current || phase !== 'idle') return;
@@ -365,13 +376,12 @@ export function TitleScreen({
           </div>
         )}
 
-        {/* Variasi 2 — "Prasasti Retak (Time Shear)" Wordmark Inside Exact Ring Core (Static, Zero Box) */}
+        {/* Variasi 2 — "Prasasti Retak (Time Shear)" Wordmark Inside Exact Raised Ring Core */}
         <div
-          className="pointer-events-none absolute inset-x-0 flex flex-col items-center justify-center text-center px-4 transition-opacity duration-500"
+          className="pointer-events-none absolute inset-x-0 top-[35.5%] md:top-[39.5%] flex flex-col items-center justify-center text-center px-4 transition-opacity duration-500"
           style={{
-            top: '45.5%',
             transform: 'translateY(-50%)',
-            opacity: showWordmark ? (phase === 'transitioning' ? 0.15 : 1) : 0,
+            opacity: showWordmark ? (phase === 'transitioning' ? 0.12 : 1) : 0,
           }}
         >
           {saveData.zeroMeridianEmblem && (
@@ -464,27 +474,17 @@ export function TitleScreen({
             </div>
           </div>
 
-          {/* Subtitle: CROSS ◆ PHASE */}
+          {/* Subtitle: CROSSPHASE written cleanly as one unified word (no split/icon) */}
           <div
             aria-hidden="true"
-            className="mt-2 sm:mt-3 flex items-center justify-center gap-2.5 sm:gap-3 font-display uppercase tracking-[0.32em]"
+            className="mt-2 sm:mt-2.5 font-display uppercase tracking-[0.24em] pl-[0.24em]"
             style={{
-              fontSize: 'clamp(13px, 2.0vh, 20px)',
+              fontSize: 'clamp(13px, 2.0vh, 19px)',
               color: PALETTE.title.seamFracture,
               textShadow: '0 2px 16px rgba(11, 11, 20, 0.96)',
             }}
           >
-            <span>CROSS</span>
-            <span
-              className="inline-block rotate-45"
-              style={{
-                width: '6px',
-                height: '6px',
-                backgroundColor: PALETTE.title.seamFracture,
-                boxShadow: '0 0 10px rgba(207, 198, 240, 0.85)',
-              }}
-            />
-            <span>PHASE</span>
+            CROSSPHASE
           </div>
         </div>
 
@@ -505,6 +505,16 @@ export function TitleScreen({
               type="button"
               disabled={phase !== 'idle'}
               onClick={handleEnterCampaign}
+              onMouseEnter={() => {
+                sceneRef.current?.setCampaignFocus(true);
+                onPreloadCampaign?.();
+              }}
+              onMouseLeave={() => sceneRef.current?.setCampaignFocus(false)}
+              onFocus={() => {
+                sceneRef.current?.setCampaignFocus(true);
+                onPreloadCampaign?.();
+              }}
+              onBlur={() => sceneRef.current?.setCampaignFocus(false)}
               className="tap-target px-6 py-1.5 font-display tracking-[0.1em] transition-opacity opacity-95 hover:opacity-100 focus-visible:outline-2 focus-visible:outline-offset-4"
               style={{
                 fontSize: 'clamp(18px, 2.8vh, 28px)',
@@ -598,12 +608,14 @@ export function TitleScreen({
         </nav>
       </main>
 
-      {/* Smooth Dark Veil for Transition Exit (no flash when reduceFlash/reducedMotion active) */}
+      {/* Soft Seam-Tinted Crossfade Veil (zero dead black pause, respects reduceFlash) */}
       <div
         aria-hidden="true"
-        className="pointer-events-none fixed inset-0 z-30 transition-opacity duration-300"
+        className="pointer-events-none fixed inset-0 z-30 transition-opacity duration-150"
         style={{
-          backgroundColor: PALETTE.title.ringCoreVoid,
+          background: reduceFlash || reducedMotion
+            ? PALETTE.title.ringCoreVoid
+            : `radial-gradient(circle at 60% 34%, ${PALETTE.title.seamFracture} 0%, ${PALETTE.title.ringCoreVoid} 72%)`,
           opacity: transitionVeilOpacity,
         }}
       />
