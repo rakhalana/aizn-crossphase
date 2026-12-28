@@ -189,7 +189,7 @@ const args = process.argv.slice(2);
 const scanSrc = args.includes('--scan-src');
 const palettePath = path.resolve(
   process.cwd(),
-  'docs/08-overhaul/10-visual-compendium/palette.json',
+  'src/data/palette.json',
 );
 
 if (!fs.existsSync(palettePath)) {

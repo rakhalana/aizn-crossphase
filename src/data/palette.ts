@@ -2,7 +2,7 @@ import type { Domain, Faction } from '../engine/types';
 
 /**
  * Calibrated Dual-Dialect color palette mirrored from
- * docs/08-overhaul/10-visual-compendium/palette.json.
+ * src/data/palette.json.
  * Zero Tailwind default colors.
  */
 export const PALETTE = {
