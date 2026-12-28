@@ -33,7 +33,7 @@ src/app/        -> BattleCoordinator: jembatan event mesin ke animasi, kamera, V
 
 ## 2. Kebijakan Dependensi & Paket Aset
 
-- **Karakter Humanoid (Hero & Musuh Humanoid):** Dibangun dengan **Shared Blocky Rig Kit** di atas Three.js `SkinnedMesh` standar + atlas wajah UV Canvas (`[ADA: src/proto/kaelenBlockyRig.ts]` -> `[TARGET: src/scene/rig/]`). Jalur ini tidak membutuhkan plugin runtime eksternal.
+- **Karakter Humanoid (Hero & Musuh Humanoid):** Dibangun dengan **Shared Blocky Rig Kit** di atas Three.js `SkinnedMesh` standar + atlas wajah UV Canvas (`[ADA: src/scene/rig/blockyRigKit.ts, src/scene/heroes/kaelenBlockyHero.ts]`). Jalur ini menjadi standar produksi tunggal dan tidak membutuhkan plugin runtime eksternal. Keputusan lama tentang model VRM untuk hero humanoid (`D2`) serta komposisi 4 hero awal sebagai gerbang awal (`D8`) resmi dicabut dan digantikan oleh standar Blocky-Stylized + gerbang rilis bertahap `Golden Stage 1`.
 - **Konstruk Mekanik & Bos Non-Humanoid:** Memakai `GLTFLoader` bawaan Three.js untuk memuat berkas `.glb` teroptimasi (`<= 4.500` tris reguler, `<= 11.000` tris bos).
 - **Perkakas Build/Audit (Nol Biaya Runtime):**
   - `@gltf-transform/cli`, `@gltf-transform/core`, `@gltf-transform/functions`, `sharp` untuk optimasi `.glb`.
@@ -61,8 +61,9 @@ aizntbase/
     ├── engine/                  # battleEngine, resolver, timeline, ai, draftEngine, rng, types
     ├── app/                     # BattleCoordinator, mobileOrientation
     ├── scene/
-    │   ├── rig/                 # [TARGET] Shared Blocky Rig Kit (32 tulang, face atlas, grounding)
-    │   ├── heroes/              # [TARGET] 10 hero & musuh humanoid Blocky-Stylized
+    │   ├── rig/                 # [ADA] Shared Blocky Rig Kit (32 tulang, face atlas, grounding)
+    │   ├── heroes/              # [ADA] Kaelen v2.4 + registry hero Blocky-Stylized
+    │   ├── title/               # [TARGET] Scene prosedural Layar Judul "Cincin Waktu yang Pecah"
     │   ├── env/                 # EnvironmentAssetLoader, EnvironmentLighting, EnvironmentShaders
     │   ├── AnimeToonMaterial.ts # Toon shader 3-band + kulit hangat + outline welded
     │   ├── CameraRig.ts         # OTS, Support, Overview, Cutscene Close-Up, Skill 1-Cam, Ultimate
@@ -84,11 +85,24 @@ aizntbase/
 | **Total Draw Calls Battle** | `<= 70` idle / `<= 95` peak | `<= 55` idle / `<= 70` peak | `50 - 53 DC` (1v1 + Axiom Yard) |
 | **Partikel VFX Aktif** | `<= 48` biasa / `<= 96` Ult | `<= 24` biasa / `<= 48` Ult | Object pool, 0 alokasi runtime |
 | **Real-Time Shadow Maps** | `0` (Nonaktif) | `0` (Nonaktif) | Contact shadow disc di kaki |
-| **Code-Splitting** | `[TARGET]` Pisah chunk `three`, `audio`, `roster`, dan `stages` lewat `React.lazy` | Sama | Saat ini chunk utama `~720 kB` |
+| **Code-Splitting** | `[ADA]` Chunk layar berat dipisah lewat `React.lazy` di `src/App.tsx` | Sama | Chunk terpisah untuk Battle, Codex, Draft, Prep, Map |
 
 ---
 
-## 5. Perintah Verifikasi Wajib
+## 5. Peta Milestone Arc 1 (10 Stage)
+
+| Milestone | Cakupan Konten & Gerbang `contentGate.ts` | Status |
+| :--- | :--- | :---: |
+| **M1 - Fondasi Engine & Save v3** | Mesin tempur deterministik (`Flux`, `Paksa`/`Beban`/`Hantaman Balik`, `Cangkang Celah`, `Stagger`, AI `plannedIntent`), 10 stage data, Save v3 + migrasi, i18n ID/EN, `React.lazy`. | `[ADA]` |
+| **M2A - Golden Stage 1** | Default `contentGate` terkunci ke **Kaelen Vance** (Blocky v2.4, 7.35s Ultimate, 2.10s Skill, 6 clip, 8 ekspresi) + **Stage 1 (Axiom Yard)** + **Tutorial T0** bertahap + Layar Judul "Cincin Waktu yang Pecah" (0 VRM). | `[ADA]` (Title Screen `[TARGET]`) |
+| **M2B - Babak I (Stage 2-3)** | Produksi Blocky-Stylized untuk **Sera, Lyra, Dante**, dan **Choir Stigmatist** + paket 5 aset studio 2D; buka Stage 1-3 di `contentGate.ts`. | `[TARGET]` |
+| **M3 - Babak II Awal (Stage 4-5)** | Produksi hero & bos **Mag-Rail Conduit 09** & **Salt-Rune Vault** (`Renji`, `Isolde`, bos Babak II awal). | `[TARGET]` |
+| **M4 - Babak II Akhir (Stage 6-7)** | Produksi hero & bos **Iron Spire Bastion** & **Cursed Gallery of St. Ash** (`Mira`, `Vespera`, bos Babak II akhir). | `[TARGET]` |
+| **M5 - Babak III & Endgame (Stage 8-10)** | Produksi **Noel, Malakor**, Stage 8-10 (**Meridian Sanctum**), Bonus Tim rasio (`3+1`/`2+2`/`1+3`), mode **Anomaly Trial**, pensiun penuh `@pixiv/three-vrm`, dan paket audio BGM/SFX lengkap. | `[TARGET]` |
+
+---
+
+## 6. Perintah Verifikasi Wajib
 
 ```powershell
 npm run typecheck

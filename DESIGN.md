@@ -6,7 +6,7 @@ Dokumen ini adalah sumber kebenaran tunggal untuk seluruh presentasi visual, ant
 
 ## 1. Bahasa Visual: Dua Dialek Waktu
 
-Semua layar, kartu, dan efek tempur menerjemahkan tema inti dua faksi memakai 203 token warna terkunci pada `docs/08-overhaul/10-visual-compendium/palette.json` (`0` warna default Tailwind, `15/15` pasangan WCAG `>= 4.5:1`, jarak minimum antar 10 hero `ΔE00 = 16.63`) `[ADA: scripts/palette-lint.mjs, src/data/palette.ts]`.
+Semua layar, kartu, dan efek tempur menerjemahkan tema inti dua faksi memakai token warna terkunci pada [src/data/palette.json](./src/data/palette.json) (`0` warna default Tailwind, `15/15` pasangan WCAG `>= 4.5:1`, jarak minimum antar 10 hero `ΔE00 = 16.63`) `[ADA: scripts/palette-lint.mjs, src/data/palette.ts]`.
 
 1. **Dialek Axiom (Memproyeksikan Masa Depan):**
    - Permukaan porselen matte `#E9E7DF` (`0.94` alpha), garis rambut `1px` `#8E979E`, sudut tegas `2px`, tanda ukur vernier tipis, aksen kobalt `#3A5A94` atau teal instrumen `#2A7A70`, teks primer `#262A2E` (`11.67:1`), bayangan dingin `#5B6E8C`.
@@ -87,7 +87,7 @@ Garis vektor tunggal `1.75px` dalam `24x24` viewBox (`square` cap untuk Axiom, `
 - **Overview:** Sudut lebar tanpa tumpuk siluet musuh (formasi bulan sabit berjenjang).
 - **Cutscene 3D:** Establishing shot -> two-shot -> close-up OTS (`2.0m - 3.2m`) sehingga 8 ekspresi wajah UV dan kedipan terlihat jelas; letterbox tipis `7%` atas/bawah, scrim bawah `#14131E` (`0.86` alpha), papan nama beraksen faksi, maksimal 2 baris dialog (`26px` desktop / `18px` mobile).
 
-### 4.2 Pemisahan Skill Biasa vs Ultimate `[ADA: src/proto/]` `[TARGET: game utama]`
+### 4.2 Pemisahan Skill Biasa vs Ultimate `[ADA: src/scene/heroes/kaelenUltimateDirector.ts, src/ui/components/KaelenUltimateOverlay.tsx]`
 - **Skill Biasa (`~1.8 - 2.2 s`, Wajib 1 Kamera Gameplay Kontinu):**
   - Tanpa perpindahan kamera; hanya dorongan FOV halus (`39 -> 36.5`) dan shake terarah.
   - Bobot benturan dicapai lewat muzzle/weapon VFX 3D, **hit-stop `0.08 s` (`80 ms`)**, recoil realistis senjata dan torso, serta **stagger fisik musuh** (terdorong mundur `+1.0 - 1.25 m` + miring + hit-flash putih singkat).
@@ -130,7 +130,8 @@ Garis vektor tunggal `1.75px` dalam `24x24` viewBox (`square` cap untuk Axiom, `
 | **Safehouse (`C0b`)** | Interior Depot Trem Kanal Cinder (`C0b`), kamera menggeser ke sudut personal hero, pengatur urutan formasi & Build (`Level`, `Tuning`, `Focus`, `Overdrive`), serta pemilih regu mulai Stage 4. | `[ADA]` dasar di `PreBattlePrepScreen.tsx`; `[TARGET]` Build permanen |
 | **Roster & Archive** | **Roster:** tampilan hero-first (`splash_cutout` + `splash_bg`, tombol inspeksi 3D, tab `Overview / Skills / Build / Story`). **Archive:** bestiary musuh, glosarium, panduan reaksi, catatan cerita. | `[TARGET]` memecah `CodexScreen.tsx` |
 | **Hasil & Kalah** | Layar hasil penuh dengan animasi XP/Level/bintang dan 1 tombol utama. Layar kalah menampilkan penyebab, `1` saran taktis dari log battle, dan tombol utama `Retry`. | `[TARGET]` |
-| **Settings (6 Kategori)** | Gameplay (**`Show combat numbers` default `ON`** / mode Ringkas, kecepatan default, auto-skip cutscene lama); Tampilan (Kualitas `Low/Standard/High`, **`Kurangi Efek`**, skala HUD); Aksesibilitas (**`Kurangi Kilatan`**, screen shake, hit-stop, mode buta warna, kecepatan teks); Audio (`Master/BGM/SFX/Voice`); Bahasa (`ID`/`EN`); Data (`Export/Import/Reset`). | `[TARGET]` perluasan `SettingsModal.tsx` |
+| **Tutorial T0 (Stage 1-3)** | Strip panduan non-blocking bertahap: Stage 1 (Basic/Skill/SP, Vector Lock + niat musuh, Guard, Ultimate Interrupt; nol Rite/Crossphase), Stage 2 (Survive 5 giliran, Paksa/Beban + Guard, Cangkang Celah), Stage 3 (Rite Sigil, Crossphase Fracture/Collapse, pecah Cangkang Celah). | `[ADA: src/data/tutorial.ts, BattleScreen.tsx]` |
+| **Settings (6 Kategori)** | Gameplay (**`Show combat numbers` default `ON`** / mode Ringkas, kecepatan default, auto-skip cutscene lama); Tampilan (Kualitas `Low/Standard/High`, **`Kurangi Efek`**, skala HUD); Aksesibilitas (**`Kurangi Kilatan`**, screen shake, hit-stop, mode buta warna, kecepatan teks); Audio (`Master/BGM/SFX/Voice`); Bahasa (`ID`/`EN`); Data (`Export/Import/Reset`). | `[ADA]` dasar di `SettingsModal.tsx` |
 
 ---
 
