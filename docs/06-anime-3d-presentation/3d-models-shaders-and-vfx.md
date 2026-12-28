@@ -1,130 +1,144 @@
-# Presentation Spec - Low-End 3D Anime Models, Toon Shaders, Camera & VFX
+# Presentation Spec - Stylized Blocky 3D Anime Models, Toon Shaders, Camera & VFX
 
-This specification defines the complete Three.js rendering architecture that replaces the prototype 2D Canvas card standees (`DEC-002`, `DEC-003`, `DEC-008`) with genuine **3D Cel-Shaded Anime Characters**, crisp stylized textures, dynamic over-the-shoulder cameras, and multi-hit choreography running at `60 FPS` on low-end laptops and mobile WebViews.
+This specification defines the authoritative Three.js rendering architecture (`DEC-002`, `DEC-003`, `DEC-008`, Decision `D5`) that powers **Aizn Zero: Crossphase**. It standardizes the **Blocky-Contoured Stylized `SkinnedMesh` v2.4** character pipeline (proven on Kaelen Vance at `10` draw calls and `60 FPS` mobile average), custom 3-band cel-shading, single-camera Skill choreography, 2-phase Ultimate Domain cinema, and instanced 3D arenas.
 
----
-
-## 1. 3D Anime Character Pipeline (`VRM / GLB` + Shared Rig)
-
-Never build human characters out of procedural Three.js spheres or boxes. Anime appeal depends on authentic facial proportions, layered hair silhouettes, expressive eyes, and clean garment folds.
-
-### 1.1 Model Authoring & Optimization Workflow
-1. **Authoring Format:** Humanoid characters are authored using **VRoid Studio** (following the exact hair, eye, and costume sheets in `docs/03-character-dossiers/`) or Blender anime base meshes, exported as `.vrm` or `.glb`.
-2. **Mandatory Export Consolidation:**
-   - Enable *Combine Hair Mesh*, *Erase Transparent Meshes Underneath Clothing*, and *Bake Texture Atlas*.
-   - Strip unused morph targets down to **4 essential facial expressions**: `neutral`, `blink`, `cast_fierce`, and `hit_wince`.
-3. **Automated Build Compression (`npm run assets:optimize` via `@gltf-transform/cli`):**
-   - `weld` + `simplify` geometry to **`4,500 - 6,500` triangles** per playable humanoid (`1,200 - 1,800` tris for non-humanoid constructs; `2,600 - 3,200` tris for bosses).
-   - Compress embedded textures to **WebP (`1024x1024` Standard / `512x512` Low)** or **KTX2 Basis Universal** so each playable `.glb` weighs **`<= 1.8 MB`** over the network.
-   - Merge draw surfaces to **`<= 3` materials per character**: `BodyOutfit` (Opaque / `alphaTest: 0.5`), `FaceExpression`, and `Outline` (toggled off on `Low` preset).
-
-### 1.2 Modular Weapon Attachments & Shared Animation Clips
-- **Weapon Props:** Each character's signature weapon (`300 - 480` triangles, defined in the Dossiers) loads from a shared `weapons-atlas.glb` and attaches directly to `RightHand`, `LeftForearm`, or an orbiting `Chest` dummy node.
-- **Shared Humanoid Animation Pack (`combat-humanoid-anims.glb`, `< 650 KB`):**
-  All 10 playable characters and 3 humanoid enemy archetypes share one standardized VRM/Mixamo humanoid bone map playing 10 core clips via `THREE.AnimationMixer` (`0.12s` cross-fade):
-  `idle_combat`, `run_dash`, `melee_slash_arc`, `ranged_aim_fire`, `ritual_cast_lift`, `guard_brace`, `hit_recoil`, `stun_loop`, `ult_hero_pose`, and `defeat_kneel`.
-- **Lightweight Secondary Motion:** Coat-tails and long hair braids use a 2-bone analytic damped spring solver updated only on `Standard` quality (zero physics engine dependency).
+> Authoritative Indonesian character benchmark & 6-point QA contract: [06-character-standard-v24.md](../08-overhaul/06-character-standard-v24.md).
 
 ---
 
-## 2. Crisp Anime Textures Without Low-End GPU Bloat
+## 1. 3D Character Pipeline (Blocky-Contoured Stylized `SkinnedMesh` + `.glb` Constructs)
 
-Modern anime games (*Honkai: Star Rail*, *Granblue Fantasy: Relink*, *Guilty Gear*) look sharp without 4-texture 4K PBR material stacks because the art lives in **hand-painted base textures paired with custom cel-shading ramps**.
+Playable heroes and humanoid enemies no longer rely on raw VRoid `.vrm` recolors. Instead, all humanoids use our in-house **Blocky-Contoured Stylized 3D Rig (`v2.4`)** built directly on a shared Three.js `SkinnedMesh` architecture, while non-humanoid mechanical constructs and bosses continue to use optimized hard-surface `.glb` meshes.
 
-### 2.1 Texture Architecture per Character
-| Texture Slot | Resolution (`Standard` / `Low`) | Disk / GPU Cost | Purpose |
-| :--- | :---: | :---: | :--- |
-| **Hand-Painted Albedo Atlas** | `1024x1024` / `512x512` WebP or KTX2 | `~150 KB` (`1-4 MB` VRAM) | Baked hair-tip gradients, eye iris highlights, cloth folds, and faction insignia. |
-| **Shared Shadow Ramp LUT** | `128x16` PNG (`Nearest/Linear` clamp) | `< 2 KB` (Shared globally) | Controls warm skin shadow tones and cool/crimson cloth shadow bands across all units. |
-| **Shared Metal/Crystal MatCap** | `256x256` WebP | `~18 KB` (Shared globally) | Gives railguns, halberds, brass astrolabes, and salt crystals crisp metallic sheen at zero reflection cost. |
+### 1.1 Hero & Humanoid Authoring Architecture (`v2.4` Standard)
+1. **Shared 32-Bone Humanoid Skeleton (`src/scene/rig/`):**
+   - `root -> hips -> spine -> chest -> neck -> head`
+   - Arms: `shoulderL/R -> upperArmL/R -> lowerArmL/R -> handL/R` (with articulated thumb + 4 gripping finger segments so weapon hands read cleanly in Splash Art and close-ups)
+   - Legs: `upperLegL/R -> lowerLegL/R -> footL/R -> toeL/R`
+   - Secondary cloth/hair chain bones (`coatTailL/R`, `scarf/cape/braid`, `ahoge`) animated directly in keyframe clips and damped idle loops.
+2. **Silhouette & Craft Rules:**
+   - **Proportional Stylized Form:** Expressive `6.8-7.4` head-proportion silhouette tailored per character height (`1.63m` - `1.88m`), contoured torso/collar/3-layer costume blocks, crisp folded sleeves, and visible rival-faction motif (`LCP-02`).
+   - **Clustered Layered Hair:** Built from `5-7` overlapping tapered hair clusters (`ahoge` + sweeping side locks + crown volume), never a jagged helmet slab.
+   - **Seated Ears:** Positioned flush against the side-front cranium seam with warm shading so they never float in 3/4 or close-up shots.
+   - **Strict Draw-Call Budget:** **`<= 12` draw calls per hero** (Kaelen v2.4 reference benchmark: **`10` draw calls**) by merging static outfit geometry per material class (`Skin`, `FaceOverlay`, `Hair`, `Cloth`, `Metal`, `Weapon`, `Emissive`, `Outline`).
+3. **UV Canvas 8-Expression Face System + Icon Mode:**
+   - Dedicated crisp `1024x512` (or `512x256` Low) 4x2 UV face atlas covering **8 expressions**: `neutral`, `blink`, `determined`, `smirk`, `shout`, `focused`, `shocked`, and `relaxed`.
+   - Each expression enforces strict readability:
+     - `shout`: square open mouth, downturned corners, visible upper and lower teeth (never reads as laughing).
+     - `focused`: sharply narrowed eyes with lowered, knitted brows (clearly distinct from `determined`).
+     - `shocked`: thin open-arc eye contour, never a thick full circle that looks like glasses.
+   - Supports an **`iconMode`** render flag (enlarged eye specular catchlight, crisp thin lash/brow lines, soft flat front shading) for `64x64` HUD portrait capture.
+4. **6 Core Keyframe Clips & Boot-Sole Grounding Law:**
+   - Every hero ships with 6 core keyframe clips: `idle_combat`, `basic_attack`, `skill_cast`, `ult_cast`, `hit_recoil`, and `victory_pose` (plus `defeat_kneel` when defeated).
+   - **Ground Contact Law:** Every clip is verified across `0.05s` time steps so lowest boot-sole vertices maintain `minY` within `[-0.02, +0.02]` while grounded (zero foot sinking or floating).
 
-### 2.2 Custom `AnimeToonMaterial` Shader Rules
-Implemented as a lightweight custom `THREE.ShaderMaterial` (or `MeshBasicMaterial.onBeforeCompile` skinning-compatible shader) with five deliberate anime techniques:
+### 1.2 Mechanical Constructs & Bosses (`.glb` Hard-Surface Pipeline)
+- Non-humanoid enemies (`enemy_rail_hound.glb`, `Aegis-Construct`, `Effigy-Husk`, `Siege Colossus`, `Archon + Relays`) use hard-surface `.glb` meshes optimized via `npm run assets:optimize` (`@gltf-transform/cli`):
+  - Budget: `1,200 - 3,200` triangles, `<= 4` materials, `<= 2.0 MB`, `1024px` (`512px` Low) WebP atlas.
+  - Rigged with dedicated skeletal animations (`Idle`, `Attack_Lunge`, `Hit_React`) and real mechanical hinges.
 
-1. **3-Band Warm Shadow Ramp (No Grey Plastic Skin):**
-   - Computes `halfLambert = dot(worldNormal, keyLightDir) * 0.5 + 0.5`.
-   - Samples `uShadowRampTex` using `(halfLambert, vRampRow)`:
-     - *Row 0 (Skin):* Lit cream -> soft warm peach-rose transition -> rich warm sienna shadow (`#D98A76`), preventing muddy grey facial shading.
-     - *Row 1 (Axiom Cloth):* Lit crisp white/slate -> cool cobalt-cyan mid-band (`#1E3A5F`).
-     - *Row 2 (Rite Cloth):* Lit ivory/crimson -> deep velvet wine shadow (`#381120`).
+### 1.3 Automated 5-Asset 3D Studio Kit (Zero External 2D AI Art)
+To keep 2D UI artwork 100% consistent with in-game 3D models, every hero generates **5 deterministic transparent/layered PNG assets** from the live 3D rig inside the Studio renderer (`tools/capture-studio.mjs` / `?proto=blocky` studio camera):
+1. `splash_cutout.png` (`RGBA` transparent): Low-angle dynamic action pose (`3/4` hero crop around knees, weapon lowered to hip or slung cleanly without blocking torso/face, flowing coat/hair curves, warm key light + subtle faction rim, matching in-game skin tone).
+2. `splash_bg.png`: Layered atmospheric stage backdrop (silhouettes, energy dust, subtle foreground blur) stored separately so UI layers can parallax or swap cleanly.
+3. `ult_cutin_frames/` (6 transparent `RGBA` keyframes): Dedicated angled close-up composition (NOT a splash crop) showing expressive eye + glowing weapon core tilted diagonally toward camera, driving the 4-layer frame-breakout Cut-In.
+4. `hud_portrait.png` (`256x256` -> readable at `64x64`): Tight head crop (`iconMode`, eyes on upper-third line, signature pose tilt, zero weapon occlusion).
+5. `party_bust.png` (`RGBA` transparent): Waist-up bust crafted to break cleanly above the top edge of the Battle HUD Party Card.
+
+Enemy units also capture a dedicated head-only `enemy_portrait.png` (`0%` weapon or chassis occlusion) for the slanted Turn Order strip.
+
+---
+
+## 2. Custom Toon Shading & Warm Studio Skin Calibration
+
+### 2.1 Texture & Material Strategy
+| Slot | Specification | Purpose |
+| :--- | :--- | :--- |
+| **Palette-Driven Materials (`palette.json`)** | Per-character locked hex tokens (`ΔE00 >= 15.0`) | Zero Tailwind hex leakage; instant silhouette contrast across 10 heroes. |
+| **Procedural / Painted Albedo & Face Atlas** | `1024x512` Face UV + crisp cloth/metal detail maps | High-clarity eyes, brows, seams, hair-tip gradients, and wear details. |
+| **Shared Shadow Ramp LUT** | `128x16` stepped ramp (`Nearest/Linear` clamp) | 3-band warm skin ramp (`#F2D2C0 -> #DDA38E -> #C27B6B`) and cool/crimson cloth bands. |
+| **Shared Metal MatCap** | `256x256` WebP (`Brushed Steel` / `Aged Bronze`) | Crisp weapon/buckle sheen with zero real-time reflection probes. |
+
+### 2.2 `AnimeToonMaterial` & Skin-Safety Laws
+1. **Warm Skin Key-Light Rule (Anti-Grey Skin):**
+   - Skin surfaces must always receive warm frontal key light (`RGB ~221, 204, 189` verified cheek sample on Kaelen v2.4).
+   - Cool faction rim lights (Axiom teal `#2FA39A`, Rite crimson/gold) are restricted strictly to grazing Fresnel edges (`rim = smoothstep(0.70, 0.94, 1 - NdotV)`) so faces never turn grey or cyan-muddy.
 2. **Spherical Face-Normal Bias:**
-   - Face mesh normals blend `65%` toward the head bone's forward-up vector so rotating lights never cast harsh jagged polygon shadows across anime noses or under eyes.
-3. **Directional Fresnel Rim Light (Zero-Bloom Pop):**
-   - `rim = smoothstep(0.68, 0.92, 1.0 - max(0.0, dot(viewDir, worldNormal))) * smoothstep(0.1, 0.45, halfLambert)`.
-   - Adds crisp faction rim color (`#38BDF8` Axiom, `#E11D48` Rite, or `#F59E0B` when Ultimate is `100%` Ready), making 3D silhouettes pop cleanly against dark backgrounds without post-processing Bloom.
-4. **Toggleable Inverted-Hull Ink Outline:**
-   - Second sub-mesh or cloned pass with `side: THREE.BackSide`, vertices extruded along smoothed vertex normals by `0.0045 * cameraDistanceClamp`, colored deep warm charcoal-umber (`#1A1218`) rather than pure `#000000`. Disabled automatically when `quality === 'low'`.
-5. **Zero-Allocation Hit & Status Uniforms:**
-   - `uHitFlash` (`0..1` white impact flash) and `uStatusRim` (cyan pulse on `Stun`, crimson pulse on `Seal`) mutate scalar uniforms without recompiling shaders or allocating materials.
+   - Head/face normals bias toward the head bone forward vector to keep nose/cheek shadows soft and anime-clean under every camera angle.
+3. **Inverted-Hull Ink Outline:**
+   - Warm charcoal/plum ink (`#14181F` Axiom, `#2A1A1E` Rite, `#4A2B2B` skin at `0.4x` thickness; `0.0x` on eyes/glass/crystals). Automatically toggleable on `Low` preset.
+4. **Zero-Allocation Combat Uniforms:**
+   - `uHitFlash` (white hit flash paired with physical stagger recoil) and `uStatusRim` update scalars in-place without shader recompilation.
 
 ---
 
 ## 3. Strict Hardware Performance Budget (4v4 Battle Scene)
 
-| Metric | `Standard` Preset Target | `Low` Preset Target | Enforcement Mechanism |
-| :--- | :---: | :---: | :--- |
-| **Target Frame Rate** | `60 FPS` | `60 FPS` | Fixed zero-GC render loop + pooled VFX meshes. |
-| **Max Pixel Ratio (DPR)** | `1.5` | `1.0` | `Math.min(window.devicePixelRatio, cap)`. |
-| **8 Character Models Total** | `~44,000` tris (`outline` on) | `~26,000` tris (`outline` off) | `gltf-transform` build gate fails if any humanoid exceeds `6,500` tris. |
-| **3D Stage & Backdrop Setpieces** | `~8,000` tris | `~5,000` tris | `THREE.InstancedMesh` architectural silhouettes; dust particles off on `Low`. |
-| **Active VFX Peak** | `~4,500` tris | `~2,500` tris | Pre-allocated `VfxManager` pools (`beams`, `slashArcs`, `sigilDecals`). |
-| **Total Scene Draw Calls** | `< 50` idle / `< 68` peak | `< 32` idle / `< 46` peak | Merged texture atlases + instanced backdrops; verified via `renderer.info`. |
-| **Total GPU Texture VRAM** | `< 45 MB` | `< 16 MB` | `1024px` vs `512px` WebP/KTX2 atlases; proper `.dispose()` on stage exit. |
-| **Real-Time Shadow Maps** | **0 (Disabled)** | **0 (Disabled)** | Soft radial contact-shadow disc tracks each unit's root `Hips` XZ projection. |
+| Metric | `Standard` Target | `Low` / Mobile (`844x390`) Target | Verified Kaelen v2.4 Baseline |
+| :--- | :---: | :---: | :---: |
+| **Frame Rate** | `60 FPS` | `>= 55 FPS` (`60 FPS` target) | **`60 FPS avg` (`59 FPS` min) on `844x390`** |
+| **Max Pixel Ratio (DPR)** | `1.5` | `1.0` | Enforced via `Math.min(dpr, cap)` |
+| **Draw Calls per Hero** | `<= 12` | `<= 10` (outline off) | **`10` draw calls** |
+| **Total Battle Draw Calls** | `<= 70` idle / `<= 95` peak | `<= 55` idle / `<= 70` peak | **`50 - 53` draw calls** (1v1 + C1 backdrop) |
+| **Active VFX Peak** | `<= 48` standard / `<= 96` Ult | `<= 24` standard / `<= 48` Ult | Object-pooled, zero runtime allocation |
+| **Real-Time Shadow Maps** | `0` (Disabled) | `0` (Disabled) | Grounded radial contact-shadow discs |
 
 ---
 
-## 4. HSR-Style Dynamic Over-the-Shoulder `CameraRig`
+## 4. Camera Choreography: Gameplay, Skill, and Ultimate
 
-Replacing the distant tabletop camera (`y: 5.15, z: 9.55`) with character-level framing transforms immersion immediately at **zero GPU cost**.
-
-### 4.1 Arena Formation Widening
-To prevent foreground occlusion in over-the-shoulder views, 4-unit formations use a staggered diagonal crescent:
+### 4.1 Arena Formation & Standard Cameras
+4-unit staggered crescent prevents foreground occlusion in over-the-shoulder views:
 - **Player Squad (`teamA`, facing `+X`):** `Z = [-2.5, -0.85, 0.85, 2.5]`, `X = [-4.2, -3.1, -3.1, -4.2]`.
 - **Enemy Squad (`teamB`, facing `-X`):** `Z = [-2.5, -0.85, 0.85, 2.5]`, `X = [4.2, 3.1, 3.1, 4.2]`.
 
-### 4.2 Five Deterministic Camera States
-| Camera Mode | Trigger Condition | Camera Position Offset | Look-At Target | FOV / Damp |
-| :--- | :--- | :--- | :--- | :---: |
-| **1. Ally Over-the-Shoulder** | Default during player offensive turn (`Basic` / offensive `Skill`) | `activePos + (-2.15, 1.58, slotZOffset + 1.45)` | Midpoint toward `selectedEnemyPos` (`y: 1.18`) | `FOV 39` / `7.5` |
-| **2. Ally Squad Support** | Player selects `single_ally`, `all_allies`, or `Guard` | `(-0.45, 2.05, 5.65)` | Player squad center `(-3.4, 1.15, 0.0)` | `FOV 41` / `7.5` |
-| **3. Tactical Overview** | Player toggles Overview button / `Tab` or during Interrupt Window | `(0.0, 4.45, 8.75)` | Arena center `(0.0, 0.95, 0.0)` | `FOV 42` / `6.0` |
-| **4. Action Strike Follow** | Attack animation executing (melee dash or beam impact) | Dynamic flank `(targetX * 0.45, 1.85, 5.2)` | `impactCenter` (`y: 1.15`) + directional recoil shake | `FOV 36` punch / `11.0` |
-| **5. Ultimate Hero Close-Up** | `ULTIMATE_INTERRUPTED` windup (`0.45s` into Diagonal Cut-In) | `casterPos + (teamSign * 1.15, 1.34, 1.75)` | `casterHeadPos` (`y: 1.42`) | `FOV 30` / `14.0` |
+| Camera Mode | Trigger | Purpose |
+| :--- | :--- | :--- |
+| **1. Ally Over-the-Shoulder (OTS)** | Default offensive turn (`Basic` / `Skill`) | Keeps active hero foreground-left and enemy targets large and readable center-right. |
+| **2. Ally Squad Support** | `single_ally`, `all_allies`, or `Guard` | Frames player formation cleanly for buffs/shields/heals. |
+| **3. Tactical Overview** | `Tab` / Overview toggle / Interrupt check | Elevated wide framing with zero enemy silhouette overlap. |
+| **4. Cutscene Shot-Reverse-Shot** | Pre/post stage story scenes (`CS-01`..`CS-08`) | Medium close-up / OTS dialogue framing (`2.0m - 3.2m`) so 8-expression UV faces and blinking read clearly. |
+
+### 4.2 Skill vs. Ultimate Choreography Separation (Verified v2.4 Law)
+To prevent camera nausea and preserve the prestige gap between regular Skills and Ultimates:
+1. **Standard Skill (`~1.6s - 2.0s` — Strictly 1 Continuous Gameplay Camera):**
+   - **Never cut between 3-4 camera angles** during a regular Skill.
+   - Stay on the active gameplay camera with subtle FOV punch and directional impact shake.
+   - Deliver visceral weight via **3D muzzle/weapon flash**, **weapon + torso recoil**, **`0.08s` (`80ms`) hit-stop**, and **physical enemy stagger + knockback** (paired with brief white hit flash).
+2. **Ultimate (`~5.5s - 7.5s` — 2-Phase Cinema + Domain Shift):**
+   - **Phase 1: 4-Layer Frame-Breakout Cut-In (`~1.6s`):**
+     - Animates 6 transparent 3D keyframes (subtle breathing camera push, flowing coat/hair, glowing eyes, diagonal weapon tilt).
+     - **Zoom-Lock Transition:** Bold `196px` reticle snaps onto hero's eye -> **`0.05s` crisp pause** -> aggressive **`2.95x` zoom** into eye + thin muzzle tracer line -> **2-3 frame teal-tinted flash** (softened when `Kurangi Kilatan` is ON).
+   - **Phase 2: Ultimate Domain Shift (`~4.0s - 5.5s`):**
+     - Main arena group hides temporarily (`arenaGroup.visible = false`) and swaps to a lightweight character-specific **Ultimate Domain** (`15-25` draw calls).
+     - Clean **close-up charging beat** framing both the hero's expressive eye and glowing weapon core (never letting the barrel block the face).
+     - Mechanical/tactile signature gesture (e.g., Kaelen racking the railgun bolt) -> **2-frame stylized impact frame** -> multi-hit beam/detonation with **cumulative rolling Total Damage** (ticking smoothly across hits from first shot to final explosion) -> clean camera return to battle arena.
+   - **HUD Hygiene During Ultimate:** All standard battle DOM buttons and action dials hide completely (`domButtonsDuringUlt = 0`); `Esc` skip is locked unless explicitly allowed in debug/replay mode.
 
 ---
 
-## 5. Five Per-Archetype Skill Choreographies & Multi-Hit Feel
+## 5. Five Per-Archetype VFX Choreographies & Cumulative Multi-Hit
 
-Every skill maps to one of **5 Choreography Archetypes** via `skill.vfxArchetype` so characters never share monotonous animations:
+Every skill maps to one of **5 Choreography Archetypes** (`vfx-language.md` compliant — zero wireframe spheres, zero generic neon toruses):
+1. **`rail_beam` (Kaelen, Rail-Hound, Siege Colossus):** Precision vernier aim line -> 3D muzzle flash + recoil + `0.08s` hit-stop -> piercing rail beam + helix ring + floor scorch decal.
+2. **`melee_breaker` (Mira, Malakor, Noel):** Grounded dash (`0.05s` sole check) -> crescent slash ribbon + ground shockwave crack -> `0.08s` hit-stop -> crisp return.
+3. **`phase_blink` (Sera, Vector Enforcer):** Dual cyan silhouette afterimages flanking target -> twin diagonal shear planes + clockwork deceleration ring.
+4. **`ritual_eruption` (Isolde, Dante, Vespera, Stigmatist, Effigy-Husk):** Elevated cast -> rotating floor runic mandala decal -> vertical ink/ember/needle pillars + slow drifting ash residue.
+5. **`sanctuary_wave` (Lyra, Renji, Salt-Ward Acolyte):** Staff/prism plant -> expanding harmonic floor pulse + translucent cellular Fresnel arc (`<= 0.08` center opacity, zero face occlusion).
 
-1. **`rail_beam` (Kaelen, Rail-Hound, Siege Colossus):**
-   - *Motion:* `ranged_aim_fire` pose + muzzle charge spark (`160ms`) -> **`45ms` high-contrast black-and-white CSS/Canvas Impact Frame flash** -> piercing additive cylinder beam + outer helix ring cutting straight through target(s).
-2. **`melee_breaker` (Mira, Malakor, Noel):**
-   - *Motion:* `run_dash` sprints directly to `1.1m` in front of target (`180ms`) -> `melee_slash_arc` or gauntlet smash spawning a textured crescent **Slash-Ribbon Mesh** + ground crack ring -> `65ms` hitstop -> agile backstep to home slot.
-3. **`phase_blink` (Sera, Vector Enforcer):**
-   - *Motion:* Caster fades into 2 translucent cyan silhouette clones flanking the target -> twin cross-slash arcs + clockwork deceleration ring expanding parallel to the floor.
-4. **`ritual_eruption` (Isolde, Dante, Vespera, Stigmatist, Effigy-Husk):**
-   - *Motion:* `ritual_cast_lift` floats caster `0.25m` upward with orbiting weapon props -> large rotating **Runic Mandala Decal** expands beneath target's feet -> vertical flame/needle/quicksilver pillars erupt upward.
-5. **`sanctuary_wave` (Lyra, Renji, Salt-Ward Acolyte):**
-   - *Motion:* Staff/prism plant -> expanding harmonic floor pulse + translucent geometric hex/cathedral dome rising around allies with drifting upward light motes.
-
-### Visual Multi-Hit Damage Splitting (Zero Engine Mutation)
-When `BattleCoordinator` receives a single `DAMAGE_APPLIED` event (for example `totalHit = 420` on Kaelen's `Rail Trajectory` or Isolde's `Pyre`), the presentation layer splits the visual feedback according to the skill's `hitWeights` array (e.g., `[0.2, 0.25, 0.55]` spaced `75ms` apart):
-- Sub-hit 1: `-84` + light spark + crisp transient tick
-- Sub-hit 2: `-105` + medium spark + pitch-stepped transient
-- Final Sub-hit 3: **`CRIT -231!`** (scaled `1.35x` font) + `60ms` hitstop + directional camera shake!
-The sum always equals the exact deterministic integer emitted by `src/engine/`, preserving 100% preview accuracy while multiplying combat satisfaction.
+### Cumulative Multi-Hit Damage Presentation
+When `BattleCoordinator` receives a deterministic `DAMAGE_APPLIED` event, the presentation layer splits visual hits by `skill.hitWeights` while displaying a **cumulative rolling Total Damage counter** that climbs smoothly from the first hit through the final detonation so multi-hit attacks feel genuinely multi-hit while summing to the exact integer from `src/engine/`.
 
 ---
 
 ## 6. Three-Zone `InstancedMesh` 3D Stage Backdrops
 
-Each of the 8 campaign locations builds from modular instanced setpiece kits (`<= 12` draw calls per stage):
-- **Northern Axiom Kit (Stages 1, 2, 4):** Instanced brutalist research monoliths with emissive cyan window strips, overhead mag-rail gantry trusses, and warning beacons against a deep rainy cobalt sky gradient.
-- **Southern Rite Kit (Stages 3, 5):** Instanced basalt cathedral ribs, suspended iron chain pendulums, glowing cinnabar-salt braziers, and drifting ember ash against a warm obsidian-crimson vault fog.
-- **Zero-Meridian Seam & Rift Kit (Stages 6, 7, 8):** Counter-rotating giant cyan & gold collider rings in the skybox, suspended zero-gravity masonry boulders, and a vertical white-violet Crossphase horizon tear.
+Each of the 8 campaign arenas builds from modular instanced setpieces (`<= 18` draw calls per backdrop, matched to its Zone Keypaint):
+- **Northern Axiom Kit (`C1` Axiom Calibration Yard, Stages 1, 2, 4):** Modular steel gantry trusses, concrete range deck with painted calibration lines & sandbags, canal water reflection plane, layered overcast cloud skybox.
+- **Southern Rite Kit (Stages 3, 5):** Instanced basalt cathedral ribs, suspended iron chain pendulums, cinnabar-salt braziers, warm obsidian-oxblood vault haze.
+- **Zero-Meridian Seam & Rift Kit (Stages 6, 7, 8):** Counter-rotating giant pale-seam & bronze collider rings, floating masonry slabs, vertical Crossphase horizon tear.
 
 Related documents:
-- Character modeling sheets: [character-profiles-axiom.md](../03-character-dossiers/character-profiles-axiom.md) and [character-profiles-rite.md](../03-character-dossiers/character-profiles-rite.md)
-- Angled Anime HUD, Cut-In, and Audio specs: [anime-hud-ux-and-audio.md](./anime-hud-ux-and-audio.md)
+- Authoritative v2.4 Character Standard (ID): [06-character-standard-v24.md](../08-overhaul/06-character-standard-v24.md)
+- Model & 5-Asset Studio Pipeline: [04-model-pipeline.md](../08-overhaul/04-model-pipeline.md)
+- Dual-Dialect HUD, Cut-In & Local Audio Spec: [anime-hud-ux-and-audio.md](./anime-hud-ux-and-audio.md)

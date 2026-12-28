@@ -33,7 +33,7 @@
 
 1. **Base Layer:** Tunik dalam panjang warna tinta indigo (`#1B1830`) berlengan panjang rapat yang menutupi lengan kiri.
 2. **Mid Layer:** Rok lipit panjang warna oxblood (`#7A2430`) bersulam garis perunggu tua di tepi bawah + sepatu bot kulit gelap bergesper besi.
-3. **Outer Layer:** Mantel liturgis berpinggang pas warna sampanye-gading (`#DFC592`) dengan ekor mantel terbelah di belakang agar langkah kaki bebas + kerudung pendek setengah bahu berpinggiran oxblood (`VRM SpringBone`).
+3. **Outer Layer:** Mantel liturgis berpinggang pas warna sampanye-gading (`#DFC592`) dengan ekor mantel terbelah di belakang agar langkah kaki bebas + kerudung pendek setengah bahu berpinggiran oxblood (tulang sekunder pada rig 32 tulang).
 4. **Motif Faksi Lawan (`LCP-02` Disetujui):** **Pengukur tekanan kuningan buatan Axiom Directorate** terpasang fungsional pada batang atas tongkat *Crozier*-nya (dipakai memantau lonjakan anomali di klinik pengungsi).
 5. **Progresi Visual 3 Tahap *Vein Frost* (`LCP-02` Disetujui):**
    - *Stage 1-3 (Vertical Slice):* Endapan garis kristal garam putih halus baru terlihat sedikit di tepi manset sarung tangan kiri.
@@ -43,28 +43,26 @@
 
 ---
 
-## 4. Spesifikasi Rambut, Mata, & Material 3D (Route C: VRoid + Blender)
+## 4. Spesifikasi Rambut, Mata, & Material 3D (Standar Blocky-Stylized v2.4)
 
-- **Rambut (4 Kelompok Helai):** Satu kepangan panjang jatuh ke punggung bawah (`4-bone SpringBone`), 2 helai samping lembut membingkai pipi di bawah kerudung, poni tengah terbelah halus, dan penutup atas menyatu rapi dengan kerudung tanpa *clipping*.
-- **Mata (3 Lapis):** Gradien atas `#7A2430` -> `#A83A3E` ke tepi bawah emas hangat `#D6B577`, *catchlight* bulat kembar lembut.
-- **Pembagian Material & Anggaran Segitiga (`REQ-MDL-003` Balanced):**
-  - Target total: `<= 8.500` tris (batas keras `<= 10.000` tris termasuk *Crozier*).
-  - Rute material: `Face`, `Eye`, `Hair`, `Body_Cloth` (mantel gading + rok wol oxblood + kerudung, ramp 3-step hangat `#8A6A78`), `Acc_Metal` (MatCap *Aged Bronze* 35% blend), `Crystal_Prism` (prisma garam merah di tengah halo, Fresnel tanpa outline).
-  - Pengaturan *SpringBone* wajib: collider kapsul pada paha kiri/kanan dan punggung agar ekor mantel dan rok lipit tidak menembus tungkai saat berjalan.
-
----
-
-## 5. Senjata (`RightHand` Bone)
-
-- **Nama:** *Crozier of the Salt Bell* (`1.85 m`, anggaran `<= 720` tris).
-- **Konstruksi:** Batang besi gelap dan kuningan tua dengan pengukur tekanan Axiom terpasang pada sambungan leher batang, puncak cincin halo terbuka melengkung, serta prisma kristal garam merah tergantung di tengah dengan rantai kecil (*SpringBone* 2 tulang).
+- **Rambut (5-7 Gumpalan Tapered):** Satu kepangan panjang punggung bertulang sekunder, 2 gumpalan samping lembut membingkai pipi di bawah kerudung, dan poni tengah terbelah rapi di atas alis (`>= 1.5 cm` di bawah tepi depan kerudung agar nol *clipping*).
+- **Mata & Wajah (Atlas UV `1024x512`):** Gradien atas `#7A2430` -> `#A83A3E` ke tepi bawah emas hangat `#D6B577`, *catchlight* bulat kembar lembut (diperbesar di `iconMode` untuk potret `64x64`).
+- **Pembagian Material & Anggaran Draw Call (`06-character-standard-v24.md`):**
+  - Target total: `<= 12` draw calls (`10-11` DC target) pada `Shared Blocky Rig Kit` (`32` tulang).
+  - Kelas material: `Skin` (key light studio hangat), `FaceOverlay` (UV 8 ekspresi), `Hair`, `Cloth`, `Metal`, `Crystal_Prism` (Fresnel tanpa outline). Animasi rok lipit dijamin bersih tanpa tembus paha dan lulus grounding `0.05s`.
 
 ---
 
-## 6. Ekspresi (14 VRM Blendshape) & Repertoar Gestur
+## 5. Senjata (`RightHand` + Jari Menggenggam)
 
-- **14 Ekspresi Wajib:** `neutral`, `happy`, `angry`, `sad`, `relaxed`, `surprised`, `blink`, `blinkLeft`, `blinkRight`, `aa`, `ih`, `ou`, `ee`, `oh`.
-- **Ekspresi Khas (`gentle_resolve`):** Alis teguh sedikit merapat namun kelopak bawah lembut penuh empati.
-- **Idle Cutscene:** Kedua tangan menyatu tenang di depan pinggang atau tangan kanan memegangi lengan kiri dengan halus.
-- **2 Gestur Bicara Khas:** (1) Meletakkan telapak kanan di dada saat meyakinkan lawan bicara; (2) Mengangkat telapak terbuka menengahi ketegangan antara Kaelen dan Isolde/Dante.
-- **Arah Ultimate Cut-In (`Cathedral of Salt`):** Kamera mendongak lembut membingkai wajah Lyra di dalam lengkung cincin halo *Crozier*, busur astrolab perunggu berputar tenang sebelum tongkat dihentakkan mencetak mandala garam ke lantai.
+- **Nama:** *Crozier of the Salt Bell* (`1.85 m`).
+- **Konstruksi:** Batang besi gelap dan kuningan tua digenggam pas oleh jari berartikulasi, pengukur tekanan Axiom terpasang di leher batang, puncak cincin halo terbuka melengkung, serta prisma kristal garam merah tergantung di tengah.
+
+---
+
+## 6. Atlas 8 Ekspresi UV & Repertoar Aksi v2.4
+
+- **8 Ekspresi UV Wajib:** `neutral`, `blink`, `determined` (teguh penuh empati), `smirk` (senyum hangat tenang), `shout` (kotak bergigi, bukan tertawa), `focused` (mata jauh lebih sipit), `shocked` (kontur tipis terbuka), `relaxed`.
+- **Idle & Gestur:** Berdiri tenang bertumpu *Crozier* (nol A-pose), tangan kanan menyentuh dada atau menggenggam pergelangan kiri halus.
+- **Skill Biasa:** 1 kamera gameplay kontinu + riak perisai Fresnel tipis (`<= 0.08` opasitas tengah) tanpa menutupi wajah.
+- **Ultimate (*Cathedral of Salt*):** Cut-In 4-lapis frame-breakout (`6` frame hidup, cincin halo miring diagonal membingkai wajah) -> Zoom-Lock retikel astrolab `196px` + jeda `0.05s` + zoom `2.95x` + kilatan lembut `2-3` frame -> Domain Shift katedral garam + close-up prisma & mata + hentakan mandala lantai dengan angka akumulatif.

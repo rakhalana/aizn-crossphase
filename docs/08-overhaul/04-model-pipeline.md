@@ -1,134 +1,91 @@
-# Tahap 3: Pipeline Produksi Model 3D (Route C: VRoid Studio + Blender)
+# Pipeline Produksi Karakter & Aset Studio 3D (Standar Blocky v2.4)
 
-Dokumen ini menetapkan alur produksi standar *Route C* (basis wajah/rig/ekspresi/SpringBone di **VRoid Studio** + perapian kostum 3 lapis, senjata, prop faksi lawan, dan bake `_SMOOTH_NORMAL` di **Blender**) hingga validasi otomatis (`scripts/validate-model.mjs`) dan peninjauan visual di **`/dev/model-lab`**.
+Dokumen ini **menggantikan sepenuhnya** pipeline lama *Route C (VRoid Studio + Blender `.vrm`)* dengan alur produksi in-house yang telah terverifikasi pada prototipe **Kaelen Blocky v2.4** (`10 DC`, `60 FPS avg` di mobile `844x390`, `47/47` test lulus). Kontrak detail tiap metrik dikunci pada [06-character-standard-v24.md](./06-character-standard-v24.md).
 
 ---
 
-## 1. Alur Kerja End-to-End (6 Langkah Baku)
+## 1. Alur Kerja End-to-End Karakter Humanoid (6 Langkah Baku)
 
 ```text
-[1. VRoid Studio]          Basis wajah anime, proporsi tinggi canon, 14 preset ekspresi,
-  (Export VRM 1.0 / 0.x)   rig humanoid standar, dan rantai SpringBone rambut dasar
-           |
-           v
-[2. Blender + VRM Add-on]  Hapus geometri tersembunyi di bawah pakaian, buat/rapikan kostum
-  (Mesh + Prop + Bake)     3 lapis, senjata, motif LCP-02, rename material sesuai REQ-MDL-011,
-                           bake atribut _SMOOTH_NORMAL & mask COLOR_0.a, atur collider SpringBone
-           |
-           v
-[3. Export ke assets-raw]  Simpan sumber mentah ke assets-raw/models/<id>.vrm (atau .glb
-                           untuk konstruk mekanik) dengan tekstur <= 1024px WebP/PNG
-           |
-           v
-[4. Optimasi & Daftar]     Jalankan: npm run assets:optimize -- assets-raw/models/<id>.vrm <id>
-                           (otomatis kompres & mendaftarkan entri di manifest.json)
-                           Tambahkan baris asal & lisensi di public/assets/models/LICENSES.md
-           |
-           v
-[5. Validasi Otomatis]     Jalankan: npm run validate:models
-                           Wajib exit code 0 (nol FAIL pada seluruh REQ-MDL-001..014)
-           |
-           v
-[6. Inspeksi /dev/model-lab] Buka http://localhost:5179/dev/model-lab/
-                           Uji siluet 64px, grayscale, 14 ekspresi, SpringBone, & rubrik >= 80/100
-                           Catat hasil ke docs/08-overhaul/model-acceptance-report.md
+[1. Lembar Desain & Palet]   Baca docs/08-overhaul/02-character-sheets/<id>.md dan palette.json.
+                             Kunci tinggi canon, siluet 64px, kostum 3 lapis, senjata, & motif LCP-02.
+            |
+            v
+[2. Rig Blocky-Contoured]    Bangun rig 32 tulang di src/scene/rig/<id>Rig.ts memakai shared kit:
+   (<= 12 DC, target 10 DC)  createContouredLoft, createCurvedCoatPanel, jari menggenggam (metal),
+                             5 bucket SkinnedMesh + 1 welded _smooth_normal outline + 4 layer wajah.
+            |
+            v
+[3. Atlas Wajah & 6 Clip]    Buat atlas wajah 8 ekspresi (neutral, focused, smirk, shout, hurt,
+   (AnimationMixer)          shocked, determined, blink) + icon highlight mode.
+                             Susun >= 6 clip (idle, ready, skill, ultimate, hit, victory) + uji
+                             boot-sole grounding setiap 0.05s via vitest.
+            |
+            v
+[4. Studio 3D Capture]       Definisikan 4 pose studio hero (splash_action, ult_cutin 6 frame,
+   (Kulit Peach Hangat)      portrait_hud outline 0.0018, party_bust) + kalibrasi lighting hangat.
+                             Jalankan skrip capture headless -> ekspor PNG RGBA + cutinAnchors 16:9.
+            |
+            v
+[5. Kemas Paket 5 Aset 2D]   Bangun aset final ke public/assets/characters/<id>/ (atau proto/):
+   (Bloom Lokal Saja)        splash_full RGBA (+ bg/fg), ult_cutin_anim 3x2 (3840x1440),
+                             portrait 512x512 (uji 64x64), party_bust 512x640 RGBA.
+                             DILARANG menyapu warna faksi/cyan ke kulit wajah di pascaproses.
+            |
+            v
+[6. Audit Visual & Gate]     Inspeksi papan bukti 8 ekspresi, Splash/Cut-In/64x64, border zoom 1:1
+                             (0 sambungan), video MP4 Skill (1 cam) & Ultimate (2 fase + audio),
+                             serta lulus typecheck, vitest, palette-lint, build, dan mobile >= 55 FPS.
 ```
 
 ---
 
-## 2. Tabel Anggaran Teknis (*25k Hero Tier* - `REQ-MDL-003`, `007`, `013`)
+## 2. Alur Kerja Konstruk Mekanik & Bos Non-Humanoid (`.glb`)
 
-| Kategori Unit | Contoh ID | Target Tris | Batas Keras Tris | Maks Material | Maks Primitive (Rec.) | Maks Tekstur | Batas Ukuran Berkas | Format |
-| :--- | :--- | :---: | :---: | :---: | :---: | :---: | :---: | :---: |
-| **Hero Humanoid** | `kaelen`, `sera`, `lyra`, `dante` | `<= 22.000` | **`<= 25.000`** | `<= 8` | `<= 16` | `2048x2048` | `<= 6.0 MB` | `.vrm` |
-| **Musuh Humanoid / Elite** | `enemy_choir_stigmatist`, `enemy_vector_enforcer` | `<= 10.000` | **`<= 13.000`** | `<= 6` | `<= 14` | `2048x2048` | `<= 3.5 MB` | `.vrm` / `.glb` |
-| **Konstruk / Mekanik** | `enemy_rail_hound`, `enemy_pylon_construct` | `<= 3.200` | **`<= 4.500`** | `<= 4` | `<= 8` | `2048x2048` | `<= 2.5 MB` | `.glb` |
-| **Bos Kampanye** | `boss_malakor_tribunal`, `boss_archon_meridian` | `<= 22.000` | **`<= 25.000`** | `<= 8` | `<= 18` | `2048x2048` | `<= 7.0 MB` | `.vrm` / `.glb` |
-
-*Catatan Validasi:*
-- **Alokasi proporsi ideal Hero (`~20.000 - 22.000` tris):** Wajah `~3.150` tris (100% utuh, 41 morph target), Rambut `~5.000 - 6.000` tris (`hair_stride=2..4`), Tubuh + Tangan utuh + Kostum 3 lapis sculpted + Senjata `~11.000 - 13.000` tris.
-- **Efisiensi draw call:** Seluruh sub-primitive pada `Face.baked`, `Body.baked`, dan `Hair001.baked` digabungkan per material (`<= 10` primitives / `<= 16` draw calls termasuk outline) agar 8 unit aktif di arena 4v4 tetap stabil `60 FPS` pada preset `Standard` (`REQ-PERF-002`).
+Konstruk mekanik seperti `enemy_rail_hound` (dan kelak `enemy_aegis_construct`, `boss_siege_colossus`, `boss_archon`) tetap memakai jalur `.glb` ringan yang kompatibel penuh dengan `AnimeToonMaterial` dan `ModelAssetLoader`:
+1. Sumber mentah disimpan di `assets-raw/models/<id>.glb` (`<= 4.500` tris untuk konstruk reguler, `<= 11.000` tris untuk bos, tekstur `<= 1024px`).
+2. Optimasi & pendaftaran manifest via `npm run assets:optimize -- assets-raw/models/<id>.glb <id>` dan validasi via `npm run validate:models`.
+3. **Wajib Studio Enemy Portrait:** Setiap musuh `.glb` maupun humanoid wajib memiliki render studio kepala khusus `<id>_portrait.png` (`512x512`, latar merah-oxblood, teruji di `64x64 px`) dengan **`0%` oklusi senjata** untuk kartu Turn Order musuh.
 
 ---
 
-## 3. Kontrak Penamaan Material (`REQ-MDL-011`)
+## 3. Tabel Anggaran Teknis Resmi (v2.4)
 
-`ModelAssetLoader.ts` pada Tahap 4 membaca prefiks nama material untuk merutekan shader toon dan outline secara deterministik:
-
-| Prefiks Material | Peran Shader Toon v3 | Bayangan & MatCap | Nilai Mask Outline (`COLOR_0.a`) |
-| :--- | :--- | :--- | :---: |
-| `Face` | Normal diarahkan vektor `Head` (`uHeadForward`) | Ramp 2-step hangat (`#C98272`), 0 specular | `0.35 - 0.45` (`#4A2B2B`) |
-| `Eye` / `Brow` | Tanpa *self-shadow*, catchlight tajam | Bebas bayangan diri | `0.00` (Mati) |
-| `Hair` | Ramp 3-step + pita sorotan *Angel Ring* | Tint faksi | `0.85` luar, `0.00` poni dalam |
-| `Body_Cloth` | Kain porselen Axiom / wol beludru Rite | Ramp 3-step dingin/hangat | `0.90 - 1.00` |
-| `Acc_Metal` | Logam, gesper, senjata, astrolab, laras | Ramp + 35% MatCap (`Brushed Steel` / `Aged Bronze`) | `1.00` (putus di celah dalam) |
-| `Glass_*` / `Crystal_*` | *Half-visor* Sera, vial Dante, prisma Lyra | Fresnel tipis, semi-transparan | `0.00` (Mati mutlak) |
+| Kategori Unit | Contoh ID | Jalur Aset | Target DC / Batas Keras | Klip Minimum | Paket Studio 2D Wajib |
+| :--- | :--- | :--- | :---: | :---: | :--- |
+| **Hero Humanoid** | `kaelen`, `sera`, `lyra`, `dante` | Shared Blocky Rig (`SkinnedMesh`) | `10 DC` / **`<= 12 DC`** | `6` (`idle`, `ready`, `skill`, `ultimate`, `hit`, `victory`) | Splash RGBA (+BG/FG), Cut-In `3x2` 6f, Portrait `64x64`, Party Bust RGBA |
+| **Musuh Humanoid** | `enemy_choir_stigmatist`, `enemy_vector_enforcer` | Shared Blocky Rig (`SkinnedMesh`) | `<= 10 DC` | `5` (`idle`, `attack`, `skill`, `hit`, `ko`) | Enemy Portrait `512x512` (`0%` oklusi senjata) |
+| **Konstruk Mekanik** | `enemy_rail_hound`, `enemy_aegis_construct` | `.glb` Teroptimasi (`<= 4.500` tris) | `<= 8 DC` | `>= 3` (`idle`, `attack`, `hit`) | Enemy Portrait `512x512` (`0%` oklusi senjata) |
+| **Bos Kampanye** | `boss_malakor_tribunal`, `boss_archon_meridian` | Blocky Rig (humanoid) atau `.glb` (konstruk) | `<= 14 DC` | `>= 6` (termasuk `channel`, `ultimate`) | Boss Portrait `512x512` + Cut-In/Telegraph |
 
 ---
 
-## 4. Resep Blender: Bake `_SMOOTH_NORMAL` & Mask Outline (`COLOR_0.a`)
+## 4. Kontrak Material, Outline & Cahaya Studio
 
-Agar outline `SkinnedMesh` pada `Three.js` tidak pecah pada sudut tajam (kerah mantel, ujung laras, tepi bahu), jalankan skrip Python berikut di **Blender 4.x** tepat sebelum ekspor `.vrm`/`.glb`:
+### 4.1 Bucket Material Hero (`5 + 1 + 4 = 10 DC`)
+| Bucket | Peran Shader `AnimeToonMaterial` | Rim Faksi | Catatan Outline |
+| :--- | :--- | :--- | :--- |
+| `cloth` | Mantel, rompi, kemeja, celana, sabuk | Rim warna faksi (`#7CE8DC` Axiom / `#D6B577` Rite) | Masuk mesh outline welded (`_smooth_normal`) |
+| `metal` | Armor, gesper, sarung tangan + **jari menggenggam**, senjata | Rim logam-faksi (`#9EECE4` / `#E0C488`) | Masuk mesh outline welded |
+| `hair` | Cap rambut + gumpalan poni + `ahoge` + rambut belakang (`hairStrandTex`) | Rim lembut (`#C8F2EC` / `#F2DFC8`) | Masuk mesh outline welded |
+| `skin` | Kepala & leher (`headSkinTex` dengan kontur hidung halus) | **Rim hangat saja (`#FFE4CC`)**, dilarang rim dingin/cyan | Masuk mesh outline welded |
+| `emissive` | Inti energi senjata, manset aksen, kristal/visor menyala | Boost HDR via `setChargeLevel()` | Tanpa outline |
+| `face_layers` (4) | `sclera`, `iris` (+ varian `irisIconTex`), `lashBrow`, `mouth` | `MeshBasicMaterial` bebas bayangan diri | Tanpa outline |
 
-```python
-import bpy
-from mathutils import Vector
-
-def bake_smooth_normals_and_outline_mask(obj, outline_alpha=1.0):
-    mesh = obj.data
-    # 1. Kelompokkan vertex berdasarkan posisi ruang lokal (toleransi 0.0001 m)
-    pos_groups = {}
-    for v in mesh.vertices:
-        key = (round(v.co.x, 4), round(v.co.y, 4), round(v.co.z, 4))
-        pos_groups.setdefault(key, []).append(v.index)
-
-    # 2. Rata-ratakan normal di setiap posisi yang berimpit (anti-crack pada UV seam)
-    avg_normals = [Vector((0.0, 0.0, 0.0))] * len(mesh.vertices)
-    for indices in pos_groups.values():
-        acc = Vector((0.0, 0.0, 0.0))
-        for idx in indices:
-            acc += mesh.vertices[idx].normal
-        if acc.length > 1e-6:
-            acc.normalize()
-        for idx in indices:
-            avg_normals[idx] = acc
-
-    # 3. Simpan ke custom float-vector attribute '_SMOOTH_NORMAL' (diekspor glTF Exporter)
-    if "_SMOOTH_NORMAL" in mesh.attributes:
-        mesh.attributes.remove(mesh.attributes["_SMOOTH_NORMAL"])
-    sn_attr = mesh.attributes.new(name="_SMOOTH_NORMAL", type='FLOAT_VECTOR', domain='POINT')
-    for i, n in enumerate(avg_normals):
-        sn_attr.data[i].vector = n
-
-    # 4. Tulis mask ketebalan outline di kanal alpha COLOR_0 (buat layer jika belum ada)
-    col_layer = mesh.color_attributes.get("COLOR_0")
-    if col_layer is None:
-        col_layer = mesh.color_attributes.new(name="COLOR_0", type='BYTE_COLOR', domain='CORNER')
-    for poly in mesh.polygons:
-        for loop_idx in poly.loop_indices:
-            c = col_layer.data[loop_idx].color
-            col_layer.data[loop_idx].color = (c[0], c[1], c[2], outline_alpha)
-
-# Contoh pemanggilan per objek sebelum Export VRM/GLB:
-# bake_smooth_normals_and_outline_mask(bpy.data.objects["Body_Cloth"], 1.0)
-# bake_smooth_normals_and_outline_mask(bpy.data.objects["Face"], 0.4)
-# bake_smooth_normals_and_outline_mask(bpy.data.objects["Glass_Visor"], 0.0)
-```
-
-*Pengaturan Ekspor glTF/VRM Blender:* Aktifkan **Custom Vertex Attributes** (agar `_SMOOTH_NORMAL` ikut terekspor), aktifkan **Vertex Colors (`COLOR_0`)**, gabungkan sub-mesh per material, dan kompresi tekstur ke `WebP` (`<= 2048px`).
+### 4.2 Disiplin Proyeksi & Preload Aset Studio
+1. **Sinkronisasi Rasio Kamera:** Setiap pemanggilan `setStudioPose()` wajib memanggil `handleResize()` dan menyinkronkan `camera.aspect` serta `camera.updateMatrixWorld(true)` **sebelum** menjalankan `projectNorm()` agar `eyeX/Y`, `muzzleX/Y`, dan `barrelAngleDeg` akurat hingga sub-piksel pada `16:9`.
+2. **Eager Preload + `img.decode()`:** Seluruh PNG studio (`*_ult_cutin_anim.png`, `*_splash_full.png`, `*_portrait.png`, `*_party_bust.png`, `*_portrait.png` musuh) wajib di-preload dan di-decode saat mount sebelum `isReady()` bernilai `true` agar pemicuan pertama Ultimate bebas kedipan kosong.
 
 ---
 
-## 5. Rubrik Penerimaan Visual 100 Poin (`/dev/model-lab`, Batas Lulus `>= 80`)
+## 5. Rubrik Penerimaan Karakter (100 Poin, Lulus `>= 85` + 0 Blocker)
 
-Setiap model wajib lulus `npm run validate:models` **dan** memperoleh skor minimal **`80 / 100`** pada `/dev/model-lab`:
-
-| Kriteria Penilaian | Bobot Maks | Standar Skor Penuh |
+| Kriteria | Bobot | Syarat Skor Penuh |
 | :--- | :---: | :--- |
-| **1. Siluet 64px & Proporsi Canon (`REQ-CHR-001`, `005`)** | `20` | Langsung dikenali dalam siluet hitam `64px`; tinggi sesuai canon (`+-2 cm`), kepala `7.0-7.5`. |
-| **2. Kostum 3 Lapis & Motif Faksi Lawan (`REQ-CHR-004`)** | `20` | Lapisan dalam/tengah/luar jelas, tidak rata seperti cat kulit; motif `LCP-02` terlihat tajam. |
-| **3. Wajah, Rambut, & 14 Ekspresi VRM (`REQ-MDL-005`)** | `20` | Wajah anime bersih bebas belang, 5 vokal lip-sync + kedip + ekspresi khas bekerja tanpa distorsi. |
-| **4. Hierarki Nilai, Palet, & Anti-Plastik (`REQ-CHR-002`, `003`)** | `15` | Warna sesuai `palette.json`, bebas kilap plastik, titik fokus wajah-kerah jelas di mode Grayscale. |
-| **5. Outline, Normal, & Material (`REQ-MDL-008`, `009`, `011`)** | `15` | Outline `SkinnedMesh` bersih tanpa sudut retak; nol outline di mata/visor/kristal. |
-| **6. Rig, Senjata, & SpringBone (`REQ-MDL-004`, `006`, `012`)** | `10` | Rambut/mantel berayun alami tanpa menembus paha/dada; posisi pegangan senjata presisi. |
-| **Total Skor Minimum Diterima** | **`>= 80 / 100`** | Di bawah `80` wajib revisi di Blender sebelum terdaftar sebagai aset rilis. |
+| **1. Proporsi, Siluet 64px & Kostum 3 Lapis + `LCP-02`** | `20` | Langsung dikenali pada `64px`, jari menggenggam terbaca, motif faksi lawan terlihat jelas, tinggi tepat canon. |
+| **2. 8 Ekspresi Wajah & Hair Clumps** | `20` | Seluruh 8 ekspresi dari 1 kamera identik tajam & tidak ambigu (`shout`, `focused`, `shocked`, `determined` terpisah tegas); poni rapi tidak seperti helm. |
+| **3. 6 Clip Animasi & Grounding `0.05s`** | `15` | `vitest` grounding `0.05s` lulus 100%, `idle`/`ready` seamless loop, recoil Skill realistis, nol A-pose. |
+| **4. Paket 5 Aset Studio 3D (Kulit Hangat & Anti-Oklusi)** | `20` | Kulit peach hangat bebas abu-abu, dada/siluet Splash terbuka, Cut-In 6 frame hidup (`0` sambungan di zoom `1:1`), Portrait `64x64` mata di `35%`, musuh `0%` oklusi senjata. |
+| **5. Koreografi Skill (1 Cam) & Ultimate (2 Fase)** | `15` | Skill 1 kamera + muzzle flash + hit-stop `0.08s` + stagger musuh; Ultimate Cut-In zoom `2.95x` + close-up mata & inti senjata utuh + Domain Shift + damage akumulatif. |
+| **6. Performa & Kebersihan Teknis** | `10` | `<= 12 DC` hero, mobile `844x390 >= 55 FPS`, `0` console error, `typecheck` + `test` + `palette-lint` + `build` exit `0`. |
+| **Batas Lulus** | **`>= 85 / 100`** | Di bawah `85` atau gagal salah satu gerbang keras wajib iterasi sebelum masuk build utama. |

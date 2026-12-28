@@ -33,7 +33,7 @@
 
 1. **Base Layer:** Kemeja putih gading bersih (`#EFE8DA`) dengan kedua lengan digulung rapi hingga bawah siku + sarung tangan setengah-jari hitam di tangan kanan (tangan penulis tinta).
 2. **Mid Layer:** Rompi pas badan gelap (`#1B1830` / `#3B2A3A`) berkancing perunggu ganda + selempang kulit diagonal menyilang dada memuat **4 vial tinta kaca** + celana bahan gelap potongan rapi.
-3. **Outer Layer:** Jubah pendek satu-bahu warna anggur-gelap (`#3B2A3A`) dengan lapisan dalam teal-slate (`#44635C`) dan jumbai perunggu di tepi bawah (`VRM SpringBone`).
+3. **Outer Layer:** Jubah pendek satu-bahu warna anggur-gelap (`#3B2A3A`) dengan lapisan dalam teal-slate (`#44635C`) dan jumbai perunggu di tepi bawah (tulang sekunder pada rig 32 tulang).
 4. **Motif Faksi Lawan (`LCP-02` Disetujui):** **Catatan kalkulus halus tertulis di samping aksara perkamen** pada gulungan saku rompi + **pena stylus berujung penggaris geser (*slide-rule stylus*)** khas rekayasa Axiom di tangan kanannya.
 5. **Aksesori Fungsional & Jejak Pemakaian:**
    - Buku catatan saku berantai perunggu tergantung di sisi kanan ikat pinggang.
@@ -42,28 +42,26 @@
 
 ---
 
-## 4. Spesifikasi Rambut, Mata, & Material 3D (Route C: VRoid + Blender)
+## 4. Spesifikasi Rambut, Mata, & Material 3D (Standar Blocky-Stylized v2.4)
 
-- **Rambut (4 Kelompok Helai):** Rambut acak-teratur di bagian puncak, poni miring panjang menyapu tipis atas alis kiri, kunci samping lembut, dan kuncir rendah longgar di tengkuk (`3-bone SpringBone`).
-- **Mata (3 Lapis):** Kelopak atas rileks turun (`half-lidded` alami), iris `#44635C` -> `#6FB8A6` ke tepi bawah perunggu hangat `#D6B577`, *catchlight* sabit tipis.
-- **Pembagian Material & Anggaran Segitiga (`REQ-MDL-003` Balanced):**
-  - Target total: `<= 8.500` tris (batas keras `<= 10.000` tris termasuk astrolab dan stylus).
-  - Rute material: `Face`, `Eye`, `Hair`, `Body_Cloth` (jubah satu-bahu + rompi + kemeja), `Acc_Metal` (MatCap *Aged Bronze* 35% blend pada astrolab & rantai), `Glass_Vials` (kaca transparan botol tinta, `outline = 0`).
-  - Pengaturan *SpringBone* wajib: ujung jubah satu-bahu kiri memiliki 2 rantai tulang independen agar berkibar elegan mengikuti gerakan tangan tanpa melintasi torso.
-
----
-
-## 5. Senjata (`LeftHand` + `OrbitDummy` & `RightHand`)
-
-- **Nama:** *Quicksilver Astrolabe & Slide-Rule Stylus* (diameter `0.42 m`, anggaran `<= 680` tris total).
-- **Konstruksi:** Dua cincin gimbal perunggu berukir garis derajat dan persamaan diferensial halus yang berputar tenang di atas telapak kiri (`OrbitDummy`), dipadukan pena stylus perunggu ramping di jari kanan untuk menggores jejak tinta ke udara.
+- **Rambut (5-7 Gumpalan Tapered):** Puncak acak-teratur, poni miring panjang terpisah dalam gumpalan jelas menyapu atas alis kiri (nol tepi helm), kunci samping lembut, dan kuncir rendah longgar di tengkuk bertulang sekunder. Telinga menempel rapi ke kepala.
+- **Mata & Wajah (Atlas UV `1024x512`):** Kelopak atas rileks turun (`half-lidded` alami), iris `#44635C` -> `#6FB8A6` ke tepi bawah perunggu hangat `#D6B577`, *catchlight* sabit tipis (diperbesar di `iconMode` untuk potret `64x64`).
+- **Pembagian Material & Anggaran Draw Call (`06-character-standard-v24.md`):**
+  - Target total: `<= 12` draw calls (`10-11` DC target) pada `Shared Blocky Rig Kit` (`32` tulang).
+  - Kelas material: `Skin` (key light studio hangat), `FaceOverlay` (UV 8 ekspresi), `Hair`, `Cloth`, `Metal`, `Glass_Vials` (`outline = 0`). Ujung jubah satu-bahu kiri berkibar bebas tanpa menembus torso.
 
 ---
 
-## 6. Ekspresi (14 VRM Blendshape) & Repertoar Gestur
+## 5. Senjata (`LeftHand` + `OrbitDummy` & `RightHand` Berartikulasi)
 
-- **14 Ekspresi Wajib:** `neutral`, `happy`, `angry`, `sad`, `relaxed`, `surprised`, `blink`, `blinkLeft`, `blinkRight`, `aa`, `ih`, `ou`, `ee`, `oh`.
-- **Ekspresi Khas (`amused_smirk`):** Satu alis terangkat halus, senyum miring jenaka dengan kelopak rileks.
-- **Idle Cutscene:** Bahu kiri sedikit maju, tangan kanan menopang dagu santai atau memutar stylus perlahan.
-- **2 Gestur Bicara Khas:** (1) Mengangkat bahu lebar dengan kedua telapak terbuka saat meredakan argumen; (2) Mengayunkan stylus di udara seakan menggambar diagram koordinat.
-- **Arah Ultimate Cut-In (`Astra Convergence`):** Pengambilan dekat mata *half-lidded* di balik putaran cincin perunggu astrolab, diikuti sapuan tinta gelap-teal yang mekar menjadi jaring koordinat Rite di seluruh lantai arena.
+- **Nama:** *Quicksilver Astrolabe & Slide-Rule Stylus* (diameter `0.42 m`).
+- **Konstruksi:** Dua cincin gimbal perunggu berukir skala derajat berputar di atas telapak kiri (`OrbitDummy`), dipadukan pena stylus perunggu yang digenggam pas jari kanan untuk menggores jejak tinta ke udara.
+
+---
+
+## 6. Atlas 8 Ekspresi UV & Repertoar Aksi v2.4
+
+- **8 Ekspresi UV Wajib:** `neutral` (*half-lidded* santai), `blink`, `determined`, `smirk` (senyum miring jenaka ciri khas Dante), `shout` (kotak bergigi, bukan tertawa), `focused` (mata jauh lebih sipit), `shocked` (kontur tipis terbuka), `relaxed`.
+- **Idle & Gestur:** Tumpuan santai di satu pinggul (nol A-pose), memutar stylus di jari kanan, atau mengangkat bahu lebar meredakan argumen.
+- **Skill Biasa:** 1 kamera gameplay kontinu + sapuan koordinat tinta di lantai + hit-stop `0.08s` + enemy stagger.
+- **Ultimate (*Astra Convergence*):** Cut-In 4-lapis frame-breakout (`6` frame hidup, cincin astrolab miring diagonal + jubah berkibar) -> Zoom-Lock retikel astrolab `196px` + jeda `0.05s` + zoom `2.95x` + kilatan lembut `2-3` frame -> Domain Shift jaring koordinat tinta + close-up mata & astrolab + ledakan akumulatif.

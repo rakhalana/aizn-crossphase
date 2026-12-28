@@ -30,11 +30,16 @@ Welcome to the authoritative studio design and technical documentation for **Aiz
 - [progression-and-economy.md](./05-combat-and-enemies/progression-and-economy.md): 6-starter roster & 4-specialist zero-grind unlock curve, Crossphase Shards economy, Pre-Battle Recon, Slot Reorder, 3 Squad Presets, Overload-synergy Surge Cards, Local 4v4 Draft guard, and Endgame `Anomaly Trial / Boss Rush`.
 
 ### 06. 3D Anime Presentation, HUD & Audio
-- [3d-models-shaders-and-vfx.md](./06-anime-3d-presentation/3d-models-shaders-and-vfx.md): Low-end 60 FPS `.vrm/.glb` character pipeline (`4,500-6,500` tris, `1024px/512px` WebP atlases), custom 3-band warm-ramp `AnimeToonMaterial`, HSR-style over-the-shoulder `CameraRig`, `InstancedMesh` backdrops, and 5 multi-hit VFX choreographies.
-- [anime-hud-ux-and-audio.md](./06-anime-3d-presentation/anime-hud-ux-and-audio.md): Angled tactical anime HUD (`Chakra Petch` + `Plus Jakarta Sans`), live 3D Title Screen, direct-tap/double-tap controls, Full-Screen Diagonal Ultimate Cut-In, Dialogue Overlay, and `MusicDirector` + 3-layer SFX.
+- [3d-models-shaders-and-vfx.md](./06-anime-3d-presentation/3d-models-shaders-and-vfx.md): Blocky-Contoured Stylized `SkinnedMesh` v2.4 character pipeline (`<= 12` draw calls, `60 FPS` mobile verified), 8-expression UV face atlas, 5-asset 3D studio PNG kit, custom 3-band warm-skin `AnimeToonMaterial`, single-camera Skills, 2-phase Ultimate Domain Shift, and `.glb` mechanical constructs.
+- [anime-hud-ux-and-audio.md](./06-anime-3d-presentation/anime-hud-ux-and-audio.md): Dual-dialect tactical anime HUD v2.4 (`Marcellus` + `Barlow Semi Condensed` + `IBM Plex Mono`, `palette.json`), slanted Turn Order, half-body pop-out Party Cards with glowing circular Ult buttons, 4-layer 6-frame Cut-In breakout + `Kurangi Kilatan`, `Show combat numbers: ON` default, and local WAV/OGG audio engine.
 
 ### 07. Technical Direction & Production Roadmap
-- [architecture-and-roadmap.md](./07-technical-and-production/architecture-and-roadmap.md): Layered architecture preservation, codebase gap matrix (`GAP-01`..`GAP-13`), dependency policy (`@pixiv/three-vrm`, `@gltf-transform`), and dependency-ordered Milestones `M1` through `M6` (including `M5.5` Deckbuilding & Combat Mechanics Overhaul).
+- [architecture-and-roadmap.md](./07-technical-and-production/architecture-and-roadmap.md): Layered architecture preservation, VRM retirement for heroes in favor of the Shared Blocky Rig Kit (`src/scene/rig/`), technical gap closure status, and aligned Milestones `M0` through `M5`.
+
+### 08. Overhaul Specs, Character Standard v2.4 & Master Plan v2 (ID)
+- [06-character-standard-v24.md](./08-overhaul/06-character-standard-v24.md): **Authoritative Single Source of Truth** for all heroes & enemies extracted from the verified Kaelen Blocky v2.4 prototype (`10` DC, `60 FPS avg` mobile, 32-bone rig, 8 UV expressions, 6 grounded clips, 5 studio 2D assets, 6-point QA gate).
+- [07-master-plan-v2.md](./08-overhaul/07-master-plan-v2.md): **Updated Master Plan v2** consolidating Decisions `D1`-`D8` (`D5` locked), completed `M0` + Kaelen v2.4 status, Battle HUD v2.4, and execution milestones `M1`-`M5`.
+- [03-requirements.md](./08-overhaul/03-requirements.md), [04-model-pipeline.md](./08-overhaul/04-model-pipeline.md), & [traceability-matrix.md](./08-overhaul/traceability-matrix.md): 59 measurable requirements (`REQ-*`), 6-step Blocky Rig + 5-Asset Studio Pipeline, and live implementation traceability.
 
 ---
 
@@ -44,7 +49,7 @@ Welcome to the authoritative studio design and technical documentation for **Aiz
 | :--- | :--- | :--- |
 | **Axiom** | Equation-based reality discipline practiced by the **Axiom Directorate** (`Vector Lock` marker). | Never use generic psychic/superpower labels. |
 | **Rite** | Blood-salt liturgical resonance practiced by the **Crimson Rite** (`Rite Sigil` marker). | Never use generic spellcaster/sorcery labels. |
-| **Domains** | The three Substrate physical axes: **`Kinetic`**, **`Phase`**, and **`Arcane`** (`Kinetic > Phase > Arcane > Kinetic`). | Do not use `Arcane` as a synonym for the `Rite` faction. |
+| **Domains** | The three Substrate physical axes: **`Kinetic`**, **`Flux`** (legacy code alias: `phase`), and **`Arcane`** (`Kinetic > Flux > Arcane > Kinetic`). | Do not use `Arcane` as a synonym for the `Rite` faction. |
 | **World Archive / Character Dossiers** | Canonical documentation terms for universe lore and character profiles. | Do not use religious compendium labels; reserve `Codex` for the in-game UI screen (`CodexScreen`). |
 | **Cross-Phase Reactions** | **`Phase Fracture`** (Axiom hits `Rite Sigil`) and **`Resonant Collapse`** (Rite hits `Vector Lock`), shaped by squad ratio resonance (`3A+1R`, `2A+2R`, `1A+3R`). | - |
 | **Overload & Strain** | Campaign & Anomaly Trial risk-reward toggle allowing 0-SP emergency Skills or boosted Skills (`>= 1 SP`) at the cost of HP and 2-tier personal `Strain` (`Neural Burn` for Axiom, `Salt Calcification` for Rite). Cooled by `Guard` or 1 non-Overload turn; immune to standard `Cleanse`. | - |

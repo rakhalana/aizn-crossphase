@@ -1,52 +1,60 @@
-# Resep Produksi Route C: Kaelen Vance (`kaelen.vrm`)
+# Resep Produksi Blocky-Stylized v2.4: Kaelen Vance (`kaelen` - Referensi Emas)
 
-- **Rujukan Desain:** [kaelen.md](../02-character-sheets/kaelen.md) | **Konsep (*REFERENCE ONLY*):** [kaelen-turnaround-ref.jpg](../02-character-sheets/concepts/kaelen-turnaround-ref.jpg)
-- **Anggaran Target / Batas Keras:** `<= 8.500` tris / `<= 10.000` tris | **Tinggi Root Final:** `1.79 m` (`7.4` kepala) | **Ukuran Maks:** `<= 3.5 MB`
-
----
-
-## 1. Langkah VRoid Studio (Basis Wajah, Proporsi, Rambut, & 14 Ekspresi)
-
-1. **Base Model:** Pilih preset *Male*, atur tinggi total mendekati `1.79 m`, bahu tegap ramping, ukuran kepala proporsional `7.4` kepala, dagu sedikit tirus dan tegas.
-2. **Mata & Alis (`Eye`, `Brow`):**
-   - Bentuk mata menyipit datar (analitis), iris gradien `#3B5E75` (atas) ke `#5E8FA6` (bawah), pupil poligonal tipis, *catchlight* persegi panjang kecil di kanan-atas iris.
-   - Alis lurus agak turun di sudut dalam, warna abu-perak `#7D8590`.
-3. **Kulit (`Face`):** Rona hangat pucat netral tanpa kilap plastik; lukis bayangan lembut pipi/telinga mendekati `#C98272`.
-4. **Rambut (`Hair`):**
-   - 4 kelompok: rambut belakang potong rapi di atas kerah, 3 helai poni tajam menyapu kanan di atas alis, 2 kunci samping rahang, dan 1 jambul belakang atas.
-   - Tekstur gradien pangkal `#9BA4AE` -> tengah `#C9CED2` -> ujung tipis `#8FC3D6`.
-   - Atur `SpringBone` pada 3 helai poni ujung dan jambul belakang (`stiffness: 1.4`, `drag: 0.45`).
-5. **Pakaian Basis Minimal:** Gunakan celana lurus gelap dan turtleneck kompresi grafit (`#262A2E`) saja di VRoid; hapus mesh dada/pinggang yang nantinya tertutup rompi & mantel di Blender demi menghemat poligon.
-6. **Ekspresi (14 + 1):** Pastikan seluruh 14 preset VRM aktif penuh, lalu buat blendshape tambahan `squint_calculate` (kelopak menyipit `35%`, alis kanan turun `15%`, bibir datar).
-7. **Ekspor VRoid:** Export `VRM 1.0` (atau `0.x`) dengan opsi *Delete Transparent Meshes* aktif dan *Combine Hair Meshes* aktif -> simpan sementara `kaelen_base.vrm`.
+- **Rujukan Desain:** [kaelen.md](../02-character-sheets/kaelen.md) | **Standar Induk:** [06-character-standard-v24.md](../06-character-standard-v24.md)
+- **Status Implementasi:** **Terverifikasi di Sandbox (`?proto=blocky`)** -> siap dipromosikan dari `src/proto/` ke `src/scene/heroes/kaelen.ts` pada Milestone `M2`.
+- **Anggaran & Hasil Terukur:** Target `<= 12` draw calls (**terukur `10` DC**) | **Tinggi Root Final:** `1.79 m` (`7.4` kepala) | **Mobile `844x390`:** `60 FPS avg`.
 
 ---
 
-## 2. Langkah Blender (Kostum 3 Lapis, Motif `LCP-02`, Senjata, & Bake)
+## 1. Rig 32 Tulang, Siluet, Rambut, & Telinga
 
-1. **Impor VRM** memakai *VRM Add-on for Blender*; periksa tinggi dari telapak sepatu `Y = 0` ke puncak rambut = `1.79 m`.
-2. **Kostum 3 Lapis (`Body_Cloth`, target `~3.200` tris):**
-   - *Rompi Taktis (`#E6E4DC`):* Kerah tegak pas di atas turtleneck, garis panel bersih dengan jahitan tipis `#8E979E`.
-   - *Harness Selempang Dada:* Sabuk kulit diagonal bahu kanan ke pinggang kiri memuat 3 kantong peluru kuningan (`#C98B3A`).
-   - *Mantel Parit Divisi I (`#2D4668`):* Potongan terbuka di bawah pinggang dengan belahan ekor belakang kembar (weight-paint ke 2 rantai `SpringBone` ekor mantel, `stiffness: 0.9`, `drag: 0.55`, pasang collider kapsul pada `LeftUpperLeg` dan `RightUpperLeg`) + *capelet* pendek bahu kanan berpola stensil vernier.
-3. **Motif Faksi Lawan (`LCP-02` - Wajib Terlihat):**
-   - Tambahkan mesh kertas doa terlipat kecil (`~24` tris, warna perkamen `#EFE8DA` dengan guratan halus) menyembul `3-4 cm` dari saku dada kiri dalam mantel dekat kancing kerah.
-4. **Aksesori & Detail Pemakaian (`Acc_Metal`, target `~700` tris):**
-   - Klip telinga *Cortical Slide-Rule* di telinga kiri (`Head` bone), sarung tangan recoil tanpa jari, pelat gesper kuningan, noda jelaga recoil lembut dilukis di tekstur manset lengan kanan.
-5. **Senjata (`RightHand` Bone, target `<= 750` tris):**
-   - *Type-07 Folding Coil-Carbine* (`1.15 m`): laras rel kembar terbelah (`#262A2E` + celah tipis `#8FC3D6`), popor lipat, dial jarak kuningan di sisi kiri. Posisikan origin di gagang pegangan tangan kanan.
-6. **Penamaan Material Baku (`REQ-MDL-011`, total `<= 7` material):**
-   - `Face`, `Eye`, `Brow`, `Hair`, `Body_Cloth`, `Acc_Metal`.
-7. **Bake Wajib (`REQ-MDL-008`, `009`):**
-   - Jalankan skrip bake `_SMOOTH_NORMAL` dari [04-model-pipeline.md](../04-model-pipeline.md#L50-L92): `Face = 0.40`, `Eye/Brow = 0.00`, `Hair = 0.85`, `Body_Cloth = 1.00`, `Acc_Metal = 1.00`.
-8. **Tekstur (`REQ-MDL-007`):** Gabung atlas pakaian dan senjata menjadi maksimal `1024x1024` `WebP`; simpan hasil ke `assets-raw/models/kaelen.vrm`.
+1. **Proporsi & Hierarki Tulang (`32` tulang):** Memakai `Shared Blocky Rig Kit` (`root -> hips -> spine -> chest -> neck -> head`, lengan + ibu jari & 4 jari menggenggam, tungkai + `toeL/R`, tulang sekunder `coatTailL/R` dan `ahoge`).
+2. **Rambut Berlapis (5-7 Gumpalan Tapered):**
+   - Poni depan dipisah menjadi beberapa gumpalan menyapu kanan (bukan tepi bergerigi seperti helm), 2 kunci rahang, volume mahkota, dan jambul belakang atas.
+   - Gradien warna pangkal `#9BA4AE` -> tengah `#C9CED2` -> ujung `#8FC3D6`.
+3. **Telinga & Klip:** Telinga dimajukan sedikit dan menempel rapi pada batas samping-depan kepala; klip *Cortical Slide-Rule* kuningan (`#C98B3A`) terpasang pada telinga kiri.
+4. **Kostum 3 Lapis (`palette.json -> characters.kaelen`):**
+   - *Base:* Turtleneck kompresi grafit `#262A2E` + rompi taktis porselen `#E6E4DC` berkerah tegak.
+   - *Mid:* Harness selempang kulit diagonal berisi 3 selongsong peluru kuningan `#C98B3A` + celana tempur gelap.
+   - *Outer:* Mantel parit Divisi I kobalt-grafit `#2D4668` terbuka di bawah pinggang dengan *capelet* bahu kanan berpola vernier + ekor mantel kembar ber-tulang animasi.
+   - *Motif Faksi Lawan (`LCP-02`):* Sudut kertas doa perkamen `#EFE8DA` menyembul dari saku dada kiri dalam mantel.
+5. **Tangan & Senjata (`RightHand` + `LeftHand` grip):**
+   - Jari melengkung dan menempel pas pada gagang serta pengaman laras *Type-07 Folding Coil-Carbine* (`1.15 m`, rel kembar `#262A2E` + celah inti `#8FC3D6` + dial kuningan).
 
 ---
 
-## 3. Verifikasi Perintah
+## 2. Atlas Wajah UV 8 Ekspresi + `iconMode`
+
+- **Resolusi Atlas:** `1024x512` (grid 4x2), 8 ekspresi: `neutral`, `blink`, `determined`, `smirk`, `shout`, `focused`, `shocked`, `relaxed`.
+- **Kalibrasi Wajib (Terverifikasi v2.4):**
+  - `shout`: mulut lebih kotak, sudut turun, gigi atas & bawah terlihat (tidak terkesan tertawa).
+  - `focused`: mata jauh lebih sipit, alis rendah merapat (beda jelas dari `determined`).
+  - `shocked`: garis luar mata tipis dan tidak lingkaran penuh (tidak mirip kacamata).
+  - `iconMode`: highlight mata diperbesar, outline tipis, cahaya depan lembut untuk crop `64x64`.
+- **Kalibrasi Kulit Studio Hangat:** Key light frontal hangat menjaga pipi di kisaran `RGB(221, 204, 189)`; rim teal `#2FA39A` hanya di tepi Fresnel.
+
+---
+
+## 3. Animasi (6 Klip + Grounding `0.05s`) & Koreografi Tempur
+
+1. **6 Klip Inti:** `idle_combat` (bukan A-pose), `basic_attack`, `skill_cast` (*Rail Trajectory*), `ult_cast` (*Zero-Point Railgun*), `hit_recoil`, `victory_pose`.
+2. **Aturan Grounding:** Semua klip lulus verifikasi telapak bot setiap `0.05s` (`minY` dalam `[-0.02, +0.02]`).
+3. **Skill (*Rail Trajectory*):** Tetap pada **1 kamera gameplay kontinu** + shake terarah + muzzle flash 3D + hentakan senjata & tubuh + hit-stop `0.08s` + enemy stagger fisik.
+4. **Ultimate (*Zero-Point Railgun*):**
+   - Fase 1: Cut-In 4-lapis frame-breakout (`6` frame hidup, senjata diagonal, mata menyala) -> retikel `196px` kunci di mata -> jeda `0.05s` -> zoom `2.95x` + garis tracer moncong -> kilatan `2-3` frame teal (mendukung `Kurangi Kilatan`).
+   - Fase 2: Ultimate Domain Shift -> close-up charging menampilkan mata + inti senjata bersamaan -> gestur mekanis menarik tuas kokang -> 2-frame impact -> tembakan multi-hit dengan **Total Damage akumulatif** (`7,460` di sandbox) + `8` audio `.wav` lokal tersinkronisasi + `0` tombol DOM saat Ultimate.
+
+---
+
+## 4. Paket 5 Aset 2D Studio & Verifikasi
+
+Output di `public/assets/studio/kaelen/` (saat ini di `public/assets/proto/`):
+1. `splash_cutout.png` (`RGBA` transparan, crop lutut, senjata turun ke pinggul tidak menutupi dada/wajah, mantel & rambut berkibar searah).
+2. `splash_bg.png` (siluet dermaga, partikel energi, asap, blur depan terpisah).
+3. `ult_cutin_frames/` (`6` PNG RGBA transparan close-up miring mata + inti senjata diagonal).
+4. `hud_portrait.png` (`256x256` -> tajam di `64x64`, mata di sepertiga atas, kepala miring percaya diri).
+5. `party_bust.png` (`RGBA` transparan pop-out untuk Kartu Party).
 
 ```powershell
-npm run assets:optimize -- assets-raw/models/kaelen.vrm kaelen --role=hero
-npm run validate:models
+npm run typecheck; npm test; node scripts/palette-lint.mjs --scan-src
 ```
-Buka `http://localhost:5179/dev/model-lab/`, cek siluet `64px` (mantel asimetris + laras diagonal), *Grayscale* (rompi `#E6E4DC` membingkai wajah), 14 ekspresi, dan skor rubrik `>= 80/100`.

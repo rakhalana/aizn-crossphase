@@ -75,7 +75,8 @@ Seluruh nama lengkap, nama pendek UI (`shortName`), tinggi canon, warna dasar `p
 
 ---
 
-## 4. Kaitan ke Tahap Berikutnya
+## 4. Kaitan ke Standar Produksi v2.4 & Tahap Berikutnya
 
-- **Tahap 2 (`03-requirements.md` & `traceability-matrix.md`):** Mengubah standar proporsi, anggaran `<= 8.500` target / `<= 10.000` batas keras tris, 14 ekspresi VRM, dan tes 64px di dokumen ini menjadi requirement terukur (`REQ-MDL`, `REQ-CHR`).
-- **Tahap 3 (`recipes/{kaelen,sera,lyra,dante}.md`):** Menurunkan setiap lapisan pakaian, *SpringBone*, dan material dari 4 lembar karakter di atas menjadi resep langkah demi langkah *Route C* (VRoid Studio + Blender).
+- **Standar Karakter Induk (`06-character-standard-v24.md`):** Mengunci rig 32-tulang **Blocky-Contoured Stylized `SkinnedMesh`**, anggaran `<= 12` draw calls (`10` DC terverifikasi pada Kaelen), atlas wajah UV 8 ekspresi + `iconMode`, 6 klip dengan grounding `0.05s`, dan paket 5 aset 2D studio.
+- **Requirement & Traceability (`03-requirements.md`, `traceability-matrix.md`):** Memetakan 59 requirement terukur (`REQ-MDL`, `REQ-CHR`, `REQ-CAM`, `REQ-UI`, `REQ-PERF`) langsung terhadap bukti uji Kaelen v2.4 dan target Milestone `M1`-`M5`.
+- **Resep Produksi (`recipes/{kaelen,sera,lyra,dante,stage1-enemies}.md`):** Menurunkan setiap lapisan pakaian, tulang sekunder, palet, dan 5 aset studio menjadi spesifikasi siap bangun di `Shared Blocky Rig Kit` (`src/scene/rig/`).

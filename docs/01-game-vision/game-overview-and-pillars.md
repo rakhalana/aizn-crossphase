@@ -34,7 +34,7 @@ Every mechanic exists to create a non-obvious tactical choice. Before committing
 Campaign stages are never random skirmishes against cloned player units. Each stage pairs a specific story beat and architectural setting with purpose-built enemy archetypes, environmental context, and telegraphed boss threats that reward tactical adaptation.
 
 ### Pillar E: Stylized 3D Anime Presentation on Low-End Hardware
-Combat must look and feel like an energetic anime tactical RPG without sacrificing frame rate or readability. Low-poly cel-shaded 3D anime models (`4,500-6,500` triangles), hand-painted texture atlases with warm shadow ramps, over-the-shoulder turn cameras, multi-hit choreography, and angled HUD panels take priority over expensive PBR textures or real-time shadow maps.
+Combat must look and feel like an energetic anime tactical RPG without sacrificing frame rate or readability. In-house **Blocky-Contoured Stylized 3D `SkinnedMesh` rigs (`v2.4`, `<= 12` draw calls/hero)** with warm-skin 3-band cel-shading, 8-expression UV face atlases, 5-asset 3D studio artwork, single-camera punchy Skills, 2-phase Ultimate Domain Shifts, and dual-dialect HUD v2.4 take priority over generic VRoid recolors, expensive PBR stacks, or real-time shadow maps.
 
 ---
 
@@ -46,8 +46,8 @@ Combat must look and feel like an energetic anime tactical RPG without sacrifici
 | **Enemy & Boss Roster** | 6 dedicated faction enemy archetypes + 3 multi-mechanic campaign bosses + post-Campaign **Anomaly Trial / Boss Rush** (per-floor modifiers, free deck swap between floors) | Seasonal leaderboards & community modifier seeds |
 | **Narrative Campaign** | 8 story-driven stages with pre/post dialogue scenes, full Pre-Battle Recon, Overload/Strain combat, and deterministic rewards | Full voice-over recording & branching epilogues |
 | **PvP Modes** | Local 4v4 Draft (1 Ban + Snake Pick on one device, standardized stats, mandatory >=1 Axiom & >=1 Rite guard, ratio resonances, no Overload/Strain) | Online Private Room multiplayer via authoritative WebSocket server |
-| **3D Visual Pipeline** | VRM/GLB humanoid 3D anime models, custom 3-band Toon Shader, HSR-style camera rig, 3 themed 3D stage backdrops | Destructible arena props & per-character custom animated 3D cutscenes |
-| **HUD & Audio** | Angled tactical anime HUD, diagonal full-screen Ultimate cut-in, direct-tap controls, battle BGM + layered SFX | Dynamic adaptive music stems & multi-language localization |
+| **3D Visual Pipeline** | In-house Blocky-Contoured Stylized `SkinnedMesh` v2.4 heroes (`<= 12` DC) + `.glb` mechanical constructs, 5-asset 3D studio PNG kits, warm-skin Toon Shader, 1-cam Skills + 2-phase Ultimate Domains, 3 themed 3D backdrops | Destructible arena props & expanded mid-battle dynamic story cutscenes |
+| **HUD & Audio** | Dual-dialect Battle HUD v2.4 (`Marcellus`/`Barlow`/`IBM Plex Mono`), 4-layer 6-frame breakout Cut-In + `Kurangi Kilatan`, direct-tap controls, local BGM + WAV/OGG combat SFX, EN/ID i18n | Dynamic adaptive music stems & full voice-over packs |
 
 ---
 
@@ -62,8 +62,8 @@ Status legend:
 | ID | Decision | Rationale | Alternatives Considered | Impact | Status |
 | :--- | :--- | :--- | :--- | :--- | :--- |
 | **DEC-001** | Retain original non-derivative power terms (`Axiom` and `Rite`) and keep `Arcane` strictly as a Domain name. | Preserves distinct IP identity and prevents terminology collision between factions and the 3-way Domain triangle. | Generic sci-fi/fantasy labels; symmetric 2-domain system. | All docs, UI badges, lore scripts, and `src/data/`. | **Confirmed** |
-| **DEC-002** | Replace 2.5D bordered portrait cards with low-poly 3D Anime Humanoid models (`.vrm` / `.glb`) rendered with a custom Toon Shader. | Flat Canvas2D polygon cards broke player immersion and failed the anime RPG visual expectation. | 2.5D transparent full-body cutouts; procedural Three.js primitives. | Replaces `StandeeUnit.ts` and `PortraitGenerator.ts` in `src/scene/`. | **Confirmed** |
-| **DEC-003** | Enforce strict low-end 3D budget: `4,500-6,500` triangles/unit, `1024px` WebP atlas (`512px` on Low), `<= 3` materials/unit, zero real-time shadow maps. | Guarantees `60 FPS` with 8 simultaneous 3D characters on integrated laptop GPUs and mobile WebViews. | Unoptimized 30k-tri VRoid exports; full PBR 4-texture pipeline. | Requires `gltf-transform` asset pipeline and custom shader material. | **Confirmed** |
+| **DEC-002** | Replace 2.5D cards and legacy VRoid `.vrm` recolors with in-house **Blocky-Contoured Stylized 3D `SkinnedMesh` heroes (`v2.4`)** + hard-surface `.glb` mechanical constructs rendered with warm-skin Toon Shading (locked via Decision `D5`). | Generic VRoid recolors broke IP identity and exceeded draw-call budgets (`509` DC); the verified Kaelen v2.4 rig hits `10` DC and `60 FPS` mobile with bespoke 8-expression faces and 5-asset studio artwork. | 2.5D cutouts; VRoid `.vrm` recolors; commissioned external high-poly rigs. | Replaces VRM hero loader with Shared Rig Kit (`src/scene/rig/`) + `src/scene/heroes/`. | **Confirmed (Updated v2.4)** |
+| **DEC-003** | Enforce strict low-end 3D budget: `<= 12` draw calls/hero (`10` target), `<= 70` idle battle draw calls, `>= 55 FPS` mobile (`60 FPS` target), `<= 3,200` tris for `.glb` constructs, zero real-time shadow maps. | Guarantees smooth `60 FPS` performance on integrated laptop GPUs and `844x390` mobile WebViews without visual stutter. | Unoptimized VRoid exports; full PBR 4-texture pipeline. | Enforced by `06-character-standard-v24.md`, `04-model-pipeline.md`, and headless audit gates. | **Confirmed (Updated v2.4)** |
 | **DEC-004** | Adopt an **Ensemble Narrative** centered on the emergency field squad (`Kaelen`, `Sera`, `Lyra`, `Dante`) rather than a silent self-insert commander. | Eliminates passive exposition dumps and creates immediate ideological friction between Axiom and Rite starters from Stage 1. | Silent player-named tactician; single lone-wolf protagonist. | Shapes all campaign scripts, stage briefings, and relationship arcs. | **Confirmed** |
 | **DEC-005** | Replace random playable-clone enemy pools in Campaign with 6 dedicated Enemy Archetypes and 3 Mechanical Bosses. | Fighting randomized copies of playable units destroys narrative believability and wastes the `channeling` interrupt mechanic. | Keeping mirror-match enemy pools with stat multipliers. | Extends `src/data/` with `enemies.ts` and updates `stages.ts` & `battleEngine.ts`. | **Confirmed** |
 | **DEC-006** | Activate telegraphed `channeling` skills on Elite Enemies and Bosses that players must cancel via `Ultimate Interrupt` or Hard CC (`Stun` / `Seal`). | Gives `Ultimate Interrupt` a high-stakes defensive/tactical purpose beyond extra burst damage. | Bosses with passive stat inflation only. | Uses existing `channeling` hook in `resolver.ts` and adds HUD telegraph indicators. | **Confirmed** |
@@ -90,8 +90,8 @@ flowchart LR
   Chars --> Engine["Deterministic Battle Engine (AV, SP, Interrupt, Cross-Phase)"]
   Story --> Stages["Purpose-Built Encounters & Boss Telegraphs"]
   Stages --> Engine
-  Engine --> Scene["3D Anime Scene (VRM/GLB + Toon Shader + HSR Camera)"]
-  Engine --> HUD["Angled Anime HUD + Live Tactical Preview"]
+  Engine --> Scene["3D Anime Scene (Blocky Rig v2.4 + .glb Constructs + 2-Phase Cinema)"]
+  Engine --> HUD["Dual-Dialect HUD v2.4 + 4-Layer Cut-In + Live Tactical Preview"]
 ```
 
 Related documents:

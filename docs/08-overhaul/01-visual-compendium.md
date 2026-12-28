@@ -51,25 +51,26 @@ Font Google CDN (`Chakra Petch` + `Plus Jakarta Sans`) dihapus total karena gaga
 
 ---
 
-## 4. Pemetaan Penuh Kebijakan Informasi 3 Tingkat (Revisi Pilar C -> *Readable Outcomes*)
+## 4. Pemetaan Kebijakan Informasi 3 Tingkat (Selaras Keputusan `D1` & Battle HUD v2.4)
 
-Pilar C lama di `game-overview-and-pillars.md` yang mewajibkan tampilnya angka exact damage/multiplier/probability **diganti** menjadi **"Readable Outcomes"**: pemain selalu tahu hasil aksinya tanpa menghitung rumus internal.
+> [!IMPORTANT]
+> **Pembaruan Keputusan `D1` & v2.4:** Pemain taktis *turn-order* membutuhkan angka *AV*, HP, dan damage untuk merencanakan *combo*. Oleh karena itu **`Show combat numbers` default `ON`** (dengan opsi sakelar `OFF` untuk mode ringkas). Kebijakan anti-spam (`//`, `TAP TO FIRE`, label debug) tetap berlaku ketat.
 
-| No | Teks / Elemen Baseline (dari `00-baseline.md`) | File Sumber | Pengganti Visual Baru | Tingkat |
+| No | Elemen Baseline (`00-baseline.md`) | File Sumber | Standar Visual & UX v2.4 | Tingkat |
 | :---: | :--- | :--- | :--- | :---: |
-| 1 | `Est 159 (Crit 239 @ 10%)` | `TacticalPreviewBar.tsx:58-62` | **Segmen HP Hantu** (*pulsing ghost bar*) langsung pada bar HP target + tanda petir kecil bila crit tinggi. | Tier 2 |
-| 2 | `Advantage +20%` / `Resist -20%` | `TacticalPreviewBar.tsx:92-97` | Panah naik/turun pada ikon SVG Domain + kata singkat `Strong` / `Weak`. | Tier 1 |
-| 3 | `Pushback -8%` / `Advance +35%` | `TacticalPreviewBar.tsx:149-150` | Pergeseran animasi potret target secara langsung di **Ribbon Giliran** (hapus teks persen). | Tier 1 |
-| 4 | `TIMELINE AV`, `0 -> 81, -6`, `16 -> 23, -3` | `ActionBar.tsx:22,55-68` | Ribbon giliran horizontal berisi potret bulat tanpa angka AV; urutan & geser langsung terbaca visual. | Tier 1 |
-| 5 | `HP 1050 / 1050`, `45%` di kartu sekutu | `UltimateBar.tsx:95,126` | **Cincin HP** + **Cincin Energi** mengelilingi potret; saat penuh cincin berbunyi "klik" dan tercap segel. | Tier 1 |
-| 6 | `HP 624 ATK 204 DEF 124 SPD 115`, `EffRES 10%` | `PreBattlePrepScreen.tsx:336-352,532` | **3 Meter Pip** (*Guard / Power / Tempo*, 1-5 segmen) di Prep; angka mentah hanya di Codex & Tier 3. | Tier 1 / Tier 3 |
+| 1 | `Est 159 (Crit 239 @ 10%)` | `TacticalPreviewBar.tsx:58-62` | **Segmen HP Hantu** (*pulsing ghost bar*) pada bar HP target + angka estimasi ringkas (`Show combat numbers: ON`). | Tier 1 / Tier 2 |
+| 2 | `Advantage +20%` / `Resist -20%` | `TacticalPreviewBar.tsx:92-97` | Ikon SVG Domain + kata singkat `Strong` / `Weak` di dekat bar target. | Tier 1 |
+| 3 | `Pushback -8%` / `Advance +35%` | `TacticalPreviewBar.tsx:149-150` | Pergeseran animasi kartu pada **Turn Order Miring Vertikal** disertai pratinjau angka AV baru saat membidik. | Tier 1 |
+| 4 | `TIMELINE AV`, `0 -> 81, -6`, `16 -> 23, -3` | `ActionBar.tsx:22,55-68` | **Kartu Turn Order Miring Vertikal** di kiri atas: unit aktif tampil lebih besar, ikon wajah `64x64` bersih (nol oklusi senjata), dan angka AV terbaca jelas (`ON` default). | Tier 1 |
+| 5 | `HP 1050 / 1050`, `45%` di kartu sekutu | `UltimateBar.tsx:95,126` | **Kartu Party v2.4** dengan potret setengah badan *pop-out* keluar tepi atas kartu, **bar HP tipis + angka**, `2` pip Strain, dan **tombol Ultimate bulat menyala** saat penuh. | Tier 1 |
+| 6 | `HP 624 ATK 204 DEF 124 SPD 115`, `EffRES 10%` | `PreBattlePrepScreen.tsx:336-352,532` | **3 Meter Pip** (*Guard / Power / Tempo*, 1-5 segmen) di Safehouse + angka rinci penuh di Codex & Inspect Drawer. | Tier 1 / Tier 3 |
 | 7 | `Temporary Upgrade Budget: 4 AP`, `4/4 AP`, `1 AP`, `2 AP`, `Branch A/B` | `StageSelectScreen.tsx:149`, `PreBattlePrepScreen.tsx:408-616` | **"Choose 2 of 4 Field Modules"** berupa kartu bergambar bernarasi taktis tanpa jargon AP. | Tier 1 |
-| 8 | `Encounter: W1: 3 \| W2: 3`, `Scale 80%` | `StageSelectScreen.tsx:96-99`, `PreBattlePrepScreen.tsx:252` | `"2 Waves"` + deretan siluet musuh + ikon tingkat ancaman. | Tier 1 |
-| 9 | `AIZN-0 BUILD`, `3D: Standard`, `BGM: ON` | `TitleScreen.tsx:125-163` | Dipindah ke **Settings**; layar Title hanya menampilkan ikon Shards dan tombol ikon Settings. | Settings |
-| 10 | `Kinetic > Phase > Arcane (+20% Advantage)` | `TitleScreen.tsx:277` | Dihapus dari Title; diajarkan lewat ikon segitiga domain di Prep & Codex. | Tier 2 |
-| 11 | `TAP TO FIRE` & `Tap to Fire` | `BattleScreen.tsx:631,1002` | Diganti cincin target di lantai + 1 petunjuk ringkas saat membidik; hapus teks spam di atas musuh. | Tier 1 |
-| 12 | `Stage 1 // Pre-Battle Briefing`, `// Carbine Raised`, `Tap / Space >>` | `BattleScreen.tsx:1029`, `DialogueOverlay.tsx:184,200` | Hapus seluruh gaya komentar `//` dan label mood debug; biarkan ekspresi wajah 3D yang berbicara. | Dihapus |
-| 13 | `Current AV`, `Crit Rate`, `Effect Hit`, `Effect RES` | `InspectDrawer.tsx:85-115` | Disembunyikan dari Battle kecuali **`Show combat numbers`** diaktifkan di Settings (default MATI). | Tier 3 |
+| 8 | `Encounter: W1: 3 \| W2: 3`, `Scale 80%` | `StageSelectScreen.tsx:96-99`, `PreBattlePrepScreen.tsx:252` | `"2 Waves"` + deretan ikon/siluet musuh + tingkat ancaman. | Tier 1 |
+| 9 | `AIZN-0 BUILD`, `3D: Standard`, `BGM: ON` | `TitleScreen.tsx:125-163` | Dipindah ke **Settings**; layar Title hanya menampilkan Shards dan tombol Settings agar panggung 3D mendominasi `> 75%` layar. | Settings |
+| 10 | `Kinetic > Phase > Arcane (+20% Advantage)` | `TitleScreen.tsx:277` | Dihapus dari Title; diajarkan lewat ikon segitiga Domain di Tutorial `T0`, Prep, dan Codex. | Tier 2 |
+| 11 | `TAP TO FIRE` & `Tap to Fire` | `BattleScreen.tsx:631,1002` | Diganti cincin target di lantai + eksekusi langsung (*direct-tap* / *double-tap*) tanpa teks spam di atas musuh. | Tier 1 |
+| 12 | `Stage 1 // Pre-Battle Briefing`, `// Carbine Raised`, `Tap / Space >>` | `BattleScreen.tsx:1029`, `DialogueOverlay.tsx:184,200` | Hapus seluruh gaya komentar `//` dan label mood debug; biarkan ekspresi wajah 8-ekspresi UV 3D pada kamera dekat yang berbicara. | Dihapus |
+| 13 | `Current AV`, `Crit Rate`, `Effect Hit`, `Effect RES` | `InspectDrawer.tsx:85-115` | Tersedia di Inspect Drawer; sakelar **`Show combat numbers`** default **`ON`** di Settings (dapat dimatikan untuk HUD super ringkas). | Tier 3 |
 | 14 | `"Dr."` (bug pemotongan `Dr. Renji Takeda`) | `PreBattlePrepScreen.tsx:457` | Pakai properti eksplisit `shortName: "Renji"` (bukan `name.split(' ')[0]`). | Fix UI |
 
 ---

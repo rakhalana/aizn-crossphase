@@ -66,16 +66,19 @@ Seluruh ikon menggunakan garis vektor tunggal `1.75px` (`round` cap untuk Rite, 
   - Saat pemain menyorot Skill (`-1 SP`), manik paling kanan yang terisi bergetar lembut menuju kanan sebagai pratinjau biaya.
   - Saat Basic Attack dipilih (`+1 SP`), satu manik kosong menyorot lembut sebagai pratinjau tambahan.
 
-### 4.2 Potret Karakter & Cincin HP/Energi (`E5`)
-- **Sumber Gambar:** Potret 2D dihasilkan otomatis dari model `.vrm` final di kamera offscreen (pose bust 3/4), dengan kepala atau bahu **sedikit memotong tepi atas bingkai** (*frame-breaking silhouette*).
-- **Cincin Konsentris:**
-  - **Cincin Luar (HP):** Tebal `5px`, penuh ke kosong searah jarum jam; berubah menjadi warna bahaya lembut (`#C8402D`) saat `< 30%`.
-  - **Cincin Dalam (Energi Ultimate):** Tebal `3px`, tanpa angka persentase! Saat penuh, cincin tertutup sempurna, berbunyi **"klik"** logam-kaca, dan muncul **cap segel aktif** (`ULT`) yang siap ditekan.
+### 4.2 Kartu Party & Tombol Ultimate Bulat (`E5` - Standar v2.4)
+- **Sumber Gambar:** Potret setengah badan RGBA transparan (`party_bust.png`) dan ikon wajah `64x64` (`hud_portrait.png`) dihasilkan langsung dari rig 3D **Blocky-Contoured Stylized v2.4** melalui studio render `iconMode` (cahaya depan lembut, bayangan 2 tingkat, highlight mata lebih besar, nol oklusi senjata).
+- **Tata Letak Kartu Party:**
+  - Potret setengah badan **keluar sedikit melewati tepi atas kartu** (*pop-out frame-breakout*).
+  - **Bar HP tipis + angka** (termasuk lapisan Shield) berada rapi di bawah potret; berubah ke warna bahaya `#C8402D` saat `< 30%`.
+  - **Tombol Ultimate Bulat** terpasang di sudut kartu: menyala tegas dan berdenyut tenang saat Energi mencapai `100%`, berbunyi **"klik"** logam-kaca, dan bisa langsung disentuh kapan pun legal untuk memotong giliran (*Interrupt*).
+  - Menampilkan `2` pip **Strain** (`Neural Burn` / `Salt Calcification`) pada mode Kampanye & Anomaly Trial.
 
-### 4.3 Ribbon Giliran Horizontal (`E6`)
-- Terletak di **atas kiri** layar (menggantikan kotak vertikal `TIMELINE AV` di baseline).
-- Menampilkan maksimal `7` potret bulat berurutan dari kiri (giliran aktif) ke kanan.
-- **Nol angka AV.** Saat aksi pemain menggeser urutan giliran (*Advance* / *Pushback*), potret musuh/sekutu meluncur halus secara real-time di dalam ribbon menuju posisi barunya selama pratinjau bidikan.
+### 4.3 Turn Order Miring Vertikal (`E6` - Standar v2.4)
+- Terletak di **kiri atas** layar sebagai deretan kartu miring (`-8deg` skew) yang kompak.
+- Menampilkan maksimal `6-7` unit terdepan (di mobile `844x390` maksimal `5` unit) menggunakan crop ketat wajah (`hud_portrait.png` untuk hero; crop kepala musuh dengan **0% oklusi senjata**).
+- **Unit yang sedang mendapat giliran dibuat lebih besar** dengan garis aksen faksi menyala.
+- **Angka AV tampil secara default** (`Show combat numbers: ON`, Keputusan `D1`). Saat aksi pemain menggeser urutan giliran (*Advance* / *Pushback*), kartu unit bergeser halus secara real-time beserta pratinjau AV baru.
 
 ### 4.4 Dial Aksi Melingkar (`E8`)
 - Terletak di **kanan bawah** layar, hanya **3 tombol dial melingkar besar** (tanpa panel daftar skill panjang):
@@ -91,15 +94,20 @@ Seluruh ikon menggunakan garis vektor tunggal `1.75px` (`round` cap untuk Rite, 
   - Jika Domain cocok, tampil ikon Domain + kata singkat `Strong` atau `Weak` (nol `+20%` / `-20%`).
   - Jika reaksi Crossphase akan terpicu, nama reaksi (`Phase Fracture` / `Resonant Collapse`) tampil bersih di bawah bar HP target dengan tepi seam `#CFC6F0`.
 
-### 4.6 Tipografi Damage Dua Dialek (`E9`)
+### 4.6 Tipografi Damage Dua Dialek & Total Damage Akumulatif (`E9`)
+- **Ukuran Keterbacaan:** Minimal `28px` untuk hit standar dan `38px+` untuk Critical Hit pada `1080p` (`>= 20px` di mobile `844x390`).
 - **Serangan Axiom:** `Barlow Semi Condensed` Bold / `IBM Plex Mono`, gerak masuk tegas vertikal lalu mengunci tajam (`0.65s`).
 - **Serangan Rite:** `Marcellus` bertepi tinta gelap, gerak naik dengan sedikit ayunan alami (`0.75s`).
+- **Total Damage Akumulatif (Multi-Hit & Ultimate):** Counter Total Damage naik perlahan dari tembakan pertama hingga ledakan terakhir (bukan muncul sekaligus di akhir) sehingga setiap hantaman terasa nyata.
 - **Critical Hit:** Ukuran `+28%` + kilatan cap segel lilin/retikel singkat di belakang angka.
 - **Heal:** Warna `#BFE3C9` bertepi `#1E5E42`, melayang lembut ke atas.
 
-### 4.7 Banner Reaksi & Ultimate Cut-In (`E10` - `E11`)
+### 4.7 Banner Reaksi & Ultimate Cut-In 4-Lapis Frame-Breakout (`E10` - `E11`)
 - **Banner Reaksi (`1.2s`):** Strip tipis atas-tengah beraksen `#CFC6F0` menampilkan nama reaksi (`PHASE FRACTURE` / `RESONANT COLLAPSE`). Penjelasan 1 kalimat singkat **hanya tampil pada pemicuan pertama per sesi/stage**, setelah itu hanya judul reaksi.
-- **Ultimate Cut-In (`1.4s - 1.8s`):** Strip diagonal *letterbox* sinematik dengan wajah 3D/bust beresolusi tinggi, komposisi tipografi berbeda per faksi (garis kalibrasi presisi untuk Axiom; busur astrolab dan tinta untuk Rite), dan judul Ultimate `44px - 52px` dalam `Marcellus`.
+- **Ultimate Cut-In (`~1.6s`, 4 Lapisan + Zoom-Lock v2.4):**
+  - **Susunan 4 Lapis (Belakang -> Depan):** (1) Latar banner dimask + judul `Marcellus` `44px-52px`, (2) garis bingkai banner, (3) karakter 3D RGBA (`6` frame animasi hidup dengan senjata miring diagonal, bukan crop splash diam) yang dimask di dalam banner, (4) salinan kepala tanpa mask di atas garis bingkai dengan sumber & matriks transform identik per frame (efek *frame breakout* tanpa bayangan ganda).
+  - **Transisi Zoom-Lock ke Domain 3D:** Retikel `196px` mengunci tepat di mata tokoh -> jeda hentakan `0.05s` -> zoom agresif `2.95x` menuju mata + garis tembakan tipis dari moncong -> kilatan `2-3` frame bernuansa teal (dilembutkan jika **`Kurangi Kilatan`** aktif).
+  - **Kebersihan DOM:** Seluruh tombol aksi battle disembunyikan (`0` tombol DOM) selama Ultimate berlangsung.
 
 ### 4.8 Telegraf Bos (`E12`)
 - Berada **langsung di atas bar HP bos** di tengah atas layar: nama aksi bos dalam bahasa alami (contoh: *"Overcharge Salvo"*), ikon Domain, dan bila *Channeling* tampil ikon **Break** bersama meter segmen pemecah yang mudah dibaca.
@@ -166,32 +174,31 @@ Seluruh ikon menggunakan garis vektor tunggal `1.75px` (`round` cap untuk Rite, 
 - Memperbaiki bug pemotongan nama `"Dr."` menggunakan properti eksplisit `shortName: "Renji"`.
 - Saat pemain memilih karakter di dok bawah, kamera 3D meluncur halus (`0.6s`, `cubic-bezier(0.22, 1, 0.36, 1)`) menuju sudut personal karakter tersebut di dalam depot trem.
 
-### 5.4 Battle HUD (`1920x1080` & `844x390`)
+### 5.4 Battle HUD v2.4 (`1920x1080` & `844x390`)
 ```text
 +----------------------------------------------------------------------+
-| [Turn Ribbon: (K)(S)(E1)(L)(D)(E2)]       [Boss/Target Bar + Break]  |
-|                                                        [Auto][2x][||]|
-|                                                                      |
-|                     (Panggung 3D Pertempuran OTS /                   |
-|                      Overview Bersih: >= 75% Ruang                   |
-|                      Terbuka, Oklusi Kamera <= 12%)                  |
-|                                                                      |
-| [Kaelen][Sera] | [Lyra][Dante]     (O)(O)(O)( )( )    (Bas)(Skl)(Ult)|
-|   (Axiom)    seam    (Rite)         SP Abacus-Bead      Action Dials |
+| [Turn Order Miring]                      [Boss/Target Bar + Break]   |
+|  / [AKTIF (Besar)] 0 AV /                     [Auto] [1x/2x] [Menu]  |
+|  / [Musuh 1]      12 AV /                                            |
+|  / [Sekutu 2]     18 AV /    (Panggung 3D Pertempuran OTS /          |
+|                               Overview Bersih: >= 72% Ruang          |
+|                               Terbuka, Skill 1 Kamera Kontinu)       |
+| [Kaelen][Sera] | [Lyra][Dante]     (O)(O)(O)( )( )  (Grd)(Bas)(Skl)  |
+| Pop-out+HP+Ult seam   (Rite)        SP Abacus-Bead    Action Dials   |
 +----------------------------------------------------------------------+
 ```
-- **Mobile `844x390`:** Kartu regu bawah dikompakkan menjadi 4 cincin potret (`52px`) dengan nama pendek muncul pada unit aktif; Ribbon Giliran menampilkan 5 potret terdepan; Dial Aksi menjaga diameter `>= 48px` dengan jarak `10px`.
-- **Opsi Tier 3 (`Show combat numbers`):** Default **MATI** di Settings. Bila dihidupkan, Inspect Drawer menampilkan angka mentah (`HP`, `ATK`, `DEF`, `SPD`, `AV`, `Crit`, `EffRES`).
+- **Mobile `844x390`:** Kartu party bawah mempertahankan pop-out kepala, bar HP tipis terbaca, dan tombol Ultimate bulat `>= 44px`; Turn Order miring menampilkan maksimal `5` unit terdepan; Dial Aksi menjaga diameter `>= 48px` dengan jarak `>= 8px`.
+- **Opsi `Show combat numbers` (Keputusan `D1`):** Default **`ON`** di Settings agar AV, estimasi, dan angka damage langsung terbaca; mematikan sakelar mengaktifkan mode HUD ringkas.
 
 ### 5.5 Cutscene 3D (`E13`)
-- Dua bilah *letterbox* tipis (`7%` atas dan `7%` bawah) membingkai adegan 3D ber-kamera *shot-reverse-shot*.
+- Dua bilah *letterbox* tipis (`7%` atas dan `7%` bawah) membingkai adegan 3D ber-kamera dekat *shot-reverse-shot* (`2.0m - 3.2m`) agar 8 ekspresi wajah UV, kedipan, dan gestur tokoh terbaca jelas.
 - Area bawah dilapisi gradien *scrim* gelap `#14131E` (`0% -> 86%` alpha) tanpa kotak bingkai kaku.
 - Nama pembicara memakai dialek faksi (`Marcellus` + garis tipis kobalt/perunggu); dialog memakai `26px` desktop (`18px` mobile), maksimal 2 baris, kontras `16.18:1`.
 - **Hapus total:** label debug `Stage 1 // Pre-Battle Briefing`, `// Carbine Raised`, dan `Tap / Space >>` (ganti dengan indikator kelopak kecil diam di sudut kanan bawah).
 
 ### 5.6 Codex Dossier & Settings
-- **Codex Dossier:** Tampilan 2 kolom berkonsep arsip fisik (kiri: indeks 10 Tokoh, Faksi, Dunia, Reaksi; kanan: lembaran porselen untuk Axiom atau perkamen `#EFE8DA` untuk Rite). Angka statistik mentah penuh (Tier 3) tersedia secara wajar di halaman profil tokoh.
-- **Settings:** Drawer bersih berisi: Kualitas Grafis (`Low / Standard / High`), Volume BGM & SFX, Bahasa (`English`), dan sakelar **`Show combat numbers` (Default: OFF)**.
+- **Codex Dossier:** Tampilan berfokus pada karakter (*hero-first*): `splash_cutout.png` + `splash_bg.png` besar dengan tombol inspeksi 3D, tab ringkas (`Overview`, `Kit`, `Dossier`, `Progression`), dan angka statistik mentah penuh (Tier 3).
+- **Settings:** Drawer bersih berisi: Kualitas Grafis (`Low / Standard / High`), **`Kurangi Kilatan`** (`Reduce Flash`), **`Kurangi Efek`** (`Reduced FX`), Volume `Master` / `BGM` / `SFX`, Bahasa (`English` / `Bahasa Indonesia`), dan sakelar **`Show combat numbers` (Default: ON)**.
 
 ---
 

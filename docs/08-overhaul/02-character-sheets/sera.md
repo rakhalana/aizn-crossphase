@@ -43,28 +43,26 @@
 
 ---
 
-## 4. Spesifikasi Rambut, Mata, & Material 3D (Route C: VRoid + Blender)
+## 4. Spesifikasi Rambut, Mata, & Material 3D (Standar Blocky-Stylized v2.4)
 
-- **Rambut (4 Kelompok Helai):** Potongan *bob* pendek asimetris lebih panjang di sisi pipi kiri, lapisan dalam tengkuk berwarna teal teredam `#27B0A2` yang mengembang saat bergerak, poni pendek bergerigi bebas di atas visor, dan 2 antena rambut kecil aktif *SpringBone*.
-- **Mata (3 Lapis):** Gradien vertikal heterokromia `#38A8A5` -> `#D9A441`, pupil gelap tajam, *catchlight* berbentuk panah/kilat kecil agar terbaca jelas menembus *half-visor*.
-- **Pembagian Material & Anggaran Segitiga (`REQ-MDL-003` Balanced):**
-  - Target total: `<= 8.000` tris (batas keras `<= 10.000` tris termasuk dua tonfa).
-  - Rute material: `Face`, `Eye`, `Hair`, `Body_Cloth` (jaket porselen + kompresi), `Acc_Metal` (limiter + lonceng sepatu), `Glass_Visor` (transparan Fresnel tipis, `outline = 0`).
-  - Bake wajib di Blender: `_SMOOTH_NORMAL` pada kerah corong dan jaket pendek; `vertexColor.a = 0` di seluruh mesh *visor* agar tidak muncul bingkai hitam di depan mata.
-
----
-
-## 5. Senjata (`LeftForearm` & `RightForearm` Bones)
-
-- **Nama:** *Twin Inertia Tonfa-Blades* (`0.58 m` per bilah, anggaran `<= 580` tris total).
-- **Konstruksi:** Batang pengait ergonomis menyatu sepanjang lengan bawah dengan pegangan karet matte dan bilah pemotong porselen-baja tipis bertepi teal `#27B0A2` yang hanya memancarkan riak geser saat menebas.
+- **Rambut (5-7 Gumpalan Tapered):** Potongan *bob* asimetris lebih panjang di pipi kiri, lapisan dalam tengkuk teal teredam `#27B0A2`, poni pendek terpisah jelas di atas visor (nol tepi helm), dan 2 *ahoge* puncak bertulang sekunder. Telinga menempel rapi ke kepala.
+- **Mata & Wajah (Atlas UV `1024x512`):** Gradien vertikal heterokromia `#38A8A5` -> `#D9A441`, pupil gelap tajam, *catchlight* panah kecil yang tetap terbaca menembus *half-visor* (diperbesar di `iconMode` untuk potret `64x64`).
+- **Pembagian Material & Anggaran Draw Call (`06-character-standard-v24.md`):**
+  - Target total: `<= 12` draw calls (`10` DC target) pada `Shared Blocky Rig Kit` (`32` tulang).
+  - Kelas material: `Skin` (key light studio hangat), `FaceOverlay` (UV 8 ekspresi), `Hair`, `Cloth`, `Metal`, `Weapon`, `Glass_Visor` (transparan Fresnel tipis, **`outline = 0`** agar nol bingkai hitam di depan mata).
 
 ---
 
-## 6. Ekspresi (14 VRM Blendshape) & Repertoar Gestur
+## 5. Senjata (`LeftForearm` & `RightForearm` + Jari Menggenggam)
 
-- **14 Ekspresi Wajib:** `neutral`, `happy`, `angry`, `sad`, `relaxed`, `surprised`, `blink`, `blinkLeft`, `blinkRight`, `aa`, `ih`, `ou`, `ee`, `oh`.
-- **Ekspresi Khas (`cocky_grin`):** Senyum miring sebelah kanan penuh percaya diri, satu alis terangkat ringan.
-- **Idle Cutscene:** Kedua tangan di pinggang atau terlipat santai di belakang kepala, satu kaki mengetuk pelan.
-- **2 Gestur Bicara Khas:** (1) Mengetuk sisi kanan *visor* dua kali saat mengejek musuh yang lambat; (2) Menyilangkan kedua tonfa cepat di depan dada saat bersiap lari.
-- **Arah Ultimate Cut-In (`Absolute Deceleration`):** Potongan kamera miring cepat 3 sudut (*afterimage* siluet tipis di belakangnya) sebelum hentakan kunci waktu yang membekukan latar selama 2 frame bersih.
+- **Nama:** *Twin Inertia Tonfa-Blades* (`0.58 m` per bilah).
+- **Konstruksi:** Batang pengait ergonomis menyatu sepanjang lengan bawah dengan gagang digenggam pas oleh jari berartikulasi dan bilah pemotong porselen-baja bertepi teal `#27B0A2`.
+
+---
+
+## 6. Atlas 8 Ekspresi UV & Repertoar Aksi v2.4
+
+- **8 Ekspresi UV Wajib:** `neutral`, `blink`, `determined`, `smirk` (senyum miring percaya diri ciri khas Sera), `shout` (kotak bergigi, bukan tertawa), `focused` (mata jauh lebih sipit), `shocked` (kontur tipis terbuka), `relaxed`.
+- **Idle & Gestur:** Postur pelari siaga (nol A-pose), mengetuk sisi *visor* dua kali, atau menyilangkan kedua tonfa cepat di depan dada.
+- **Skill Biasa:** 1 kamera gameplay kontinu + *afterimage* siluet + hit-stop `0.08s` + enemy stagger.
+- **Ultimate (*Absolute Deceleration*):** Cut-In 4-lapis frame-breakout (`6` frame hidup, kedua tonfa miring diagonal) -> Zoom-Lock retikel `196px` + jeda `0.05s` + zoom `2.95x` + kilatan teal `2-3` frame -> Domain Shift ruang waktu beku + close-up mata & visor + tebasan multi-hit dengan Total Damage akumulatif.
