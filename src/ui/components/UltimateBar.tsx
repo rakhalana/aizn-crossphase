@@ -3,7 +3,7 @@ import { getCombatantById } from '../../data/combatants';
 import { getShortName } from '../../data/displayMeta';
 import { PALETTE } from '../../data/palette';
 import type { UnitState } from '../../engine/types';
-import { getCharacterAvatarDataUrl } from '../../scene/AvatarRenderer';
+import { getPartyBustAvatarUrl } from '../../scene/AvatarRenderer';
 import { useAvatarSync } from '../hooks/useLiveAvatar';
 import { UltimateCrestIcon } from '../icons/GameIcons';
 
@@ -101,7 +101,7 @@ export function UltimateBar({
               {/* Frame-Breaking 3D Bust Image */}
               <div className="relative w-[52px] h-[50px] lg:w-[74px] lg:h-[74px] flex items-end justify-center overflow-visible">
                 <img
-                  src={getCharacterAvatarDataUrl(unit.characterId)}
+                  src={getPartyBustAvatarUrl(unit.characterId)}
                   alt={getShortName(unit.characterId, unit.name)}
                   className="w-full h-full object-cover object-top pointer-events-none transition-transform duration-200 group-hover:scale-105"
                   style={{

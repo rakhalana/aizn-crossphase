@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react';
+import { lazy, Suspense, useEffect, useMemo, useState } from 'react';
 import { lockMobileLandscape } from './app/mobileOrientation';
 import { soundEngine } from './audio/SoundEngine';
 import {
@@ -24,19 +24,32 @@ import {
   type SaveData,
   saveStageAllocationPreset,
   setActiveSquadPreset,
+  unlockHeroOverdrive,
+  updateHeroBuild,
   updateSquadPreset,
+  upgradeHeroLevelCap,
 } from './storage/saveStore';
 import { LandscapeGuard } from './ui/components/LandscapeGuard';
+import { LoadingScreen } from './ui/components/LoadingScreen';
 import { SettingsModal } from './ui/components/SettingsModal';
-import {
-  type BattleRewardSummary,
-  BattleScreen,
-} from './ui/screens/BattleScreen';
-import { CodexScreen } from './ui/screens/CodexScreen';
-import { LocalDraftScreen } from './ui/screens/LocalDraftScreen';
-import { PreBattlePrepScreen } from './ui/screens/PreBattlePrepScreen';
-import { StageSelectScreen } from './ui/screens/StageSelectScreen';
+import type { BattleRewardSummary } from './ui/screens/BattleScreen';
 import { TitleScreen } from './ui/screens/TitleScreen';
+
+const BattleScreen = lazy(() =>
+  import('./ui/screens/BattleScreen').then((m) => ({ default: m.BattleScreen })),
+);
+const CodexScreen = lazy(() =>
+  import('./ui/screens/CodexScreen').then((m) => ({ default: m.CodexScreen })),
+);
+const LocalDraftScreen = lazy(() =>
+  import('./ui/screens/LocalDraftScreen').then((m) => ({ default: m.LocalDraftScreen })),
+);
+const PreBattlePrepScreen = lazy(() =>
+  import('./ui/screens/PreBattlePrepScreen').then((m) => ({ default: m.PreBattlePrepScreen })),
+);
+const StageSelectScreen = lazy(() =>
+  import('./ui/screens/StageSelectScreen').then((m) => ({ default: m.StageSelectScreen })),
+);
 
 type AppRoute =
   | 'title'
@@ -128,6 +141,21 @@ export default function App() {
 
   const handleImportSave = (imported: SaveData) => {
     setSaveData(imported);
+  };
+
+  const handleUpgradeLevelCap = (characterId: string) => {
+    setSaveData((prev) => upgradeHeroLevelCap(prev, characterId).nextSave);
+  };
+
+  const handleUnlockOverdrive = (characterId: string) => {
+    setSaveData((prev) => unlockHeroOverdrive(prev, characterId).nextSave);
+  };
+
+  const handleUpdateHeroBuild = (
+    characterId: string,
+    patch: { skillBranch?: 'A' | 'B'; statTuning?: 'spd' | 'atk' | 'eff_res' },
+  ) => {
+    setSaveData((prev) => updateHeroBuild(prev, characterId, patch));
   };
 
   const handleSelectSquadPreset = (presetIndex: number) => {
@@ -273,6 +301,9 @@ export default function App() {
       <CodexScreen
         saveData={saveData}
         contentGate={contentGate}
+        onUpgradeLevelCap={handleUpgradeLevelCap}
+        onUnlockOverdrive={handleUnlockOverdrive}
+        onUpdateHeroBuild={handleUpdateHeroBuild}
         onBack={() => navigateRoute(codexReturnRoute)}
       />
     );
@@ -318,6 +349,7 @@ export default function App() {
         rewardSummary={rewardSummary}
         onBattleFinished={handleBattleFinished}
         onUpdateSettings={handleUpdateSettings}
+        onOpenSettings={() => setShowSettings(true)}
         onExit={() => navigateRoute(stageNum ? 'stage_select' : 'title')}
         onRematch={() => {
           if (stageNum) {
@@ -347,7 +379,9 @@ export default function App() {
 
   return (
     <>
-      {screen}
+      <Suspense fallback={<LoadingScreen language={saveData.settings.language} />}>
+        {screen}
+      </Suspense>
       {seamWipeKey > 0 && (
         <div
           key={seamWipeKey}

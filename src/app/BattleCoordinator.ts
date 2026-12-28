@@ -37,11 +37,19 @@ export interface UltimateCutIn {
   bark: string;
 }
 
+export interface TotalDamageReadout {
+  total: number;
+  hits: number;
+  final: boolean;
+  isCrit: boolean;
+}
+
 export interface CoordinatorListeners {
   onStateChanged: (state: BattleState) => void;
   onAnimatingChanged: (animating: boolean) => void;
   onCallout: (callout: FloatingCallout) => void;
   onCutIn: (cutIn: UltimateCutIn | null) => void;
+  onTotalDamage?: (readout: TotalDamageReadout | null) => void;
   onImpactFrame?: () => void;
   onMidBattleBark?: (line: DialogueLine) => void;
   onLogEntry?: (entry: string) => void;
@@ -358,6 +366,9 @@ export class BattleCoordinator {
       prevState.units.find((u) => u.unitId === id);
 
     let ultimateActive = false;
+    let actionDamageAccum = 0;
+    let actionHitCount = 0;
+    let actionHadCrit = false;
     let currentProfile: ActionVfxProfile = {
       archetype: 'rail_beam',
       hitWeights: [1],
@@ -555,6 +566,14 @@ export class BattleCoordinator {
                     0.2,
                   );
                 }
+                actionDamageAccum += partAmount;
+                actionHitCount += 1;
+                this.listeners.onTotalDamage?.({
+                  total: actionDamageAccum,
+                  hits: actionHitCount,
+                  final: false,
+                  isCrit: actionHadCrit,
+                });
                 this.emitCallout(ev.targetId, `-${partAmount}`, 'damage', jitterX, jitterY);
                 await this.wait(68);
                 continue;
@@ -584,6 +603,15 @@ export class BattleCoordinator {
                 );
               }
 
+              actionDamageAccum += partAmount;
+              actionHitCount += 1;
+              if (ev.isCrit) actionHadCrit = true;
+              this.listeners.onTotalDamage?.({
+                total: actionDamageAccum,
+                hits: actionHitCount,
+                final: true,
+                isCrit: actionHadCrit,
+              });
               const label = ev.isTrueDamage
                 ? `TRUE -${partAmount}`
                 : ev.isCrit

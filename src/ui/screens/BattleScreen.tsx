@@ -2,8 +2,10 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   BattleCoordinator,
   type FloatingCallout,
+  type TotalDamageReadout,
   type UltimateCutIn,
 } from '../../app/BattleCoordinator';
+import { t } from '../../data/i18n';
 import { soundEngine } from '../../audio/SoundEngine';
 import { type ContentGateConfig, getContentGate } from '../../config/contentGate';
 import { getCharacterById } from '../../data/characters';
@@ -71,6 +73,7 @@ interface BattleScreenProps {
   rewardSummary?: BattleRewardSummary | null;
   onBattleFinished?: (winner: TeamId, turnCount: number, summary?: BattleResultSummary) => void;
   onUpdateSettings: (patch: Partial<GameSettings>) => void;
+  onOpenSettings?: () => void;
   onExit: () => void;
   onRematch: () => void;
   onNextStage?: () => void;
@@ -106,6 +109,7 @@ export function BattleScreen({
   rewardSummary,
   onBattleFinished,
   onUpdateSettings,
+  onOpenSettings,
   onExit,
   onRematch,
   onNextStage,
@@ -139,6 +143,9 @@ export function BattleScreen({
   const [anchors, setAnchors] = useState<Record<string, ProjectedAnchor>>({});
   const [callouts, setCallouts] = useState<FloatingCallout[]>([]);
   const [cutIn, setCutIn] = useState<UltimateCutIn | null>(null);
+  const [totalDamage, setTotalDamage] = useState<TotalDamageReadout | null>(null);
+  const [pauseOpen, setPauseOpen] = useState(false);
+  const totalDamageTimerRef = useRef<number | null>(null);
   const [midBattleBark, setMidBattleBark] = useState<DialogueLine | null>(null);
   const [reactionBanner, setReactionBanner] = useState<{
     title: string;
@@ -197,6 +204,17 @@ export function BattleScreen({
         },
         onAnimatingChanged: (flag) => setAnimating(flag),
         onCutIn: (banner) => setCutIn(banner),
+        onTotalDamage: (readout) => {
+          setTotalDamage(readout);
+          if (totalDamageTimerRef.current !== null) {
+            window.clearTimeout(totalDamageTimerRef.current);
+          }
+          if (readout?.final) {
+            totalDamageTimerRef.current = window.setTimeout(() => {
+              setTotalDamage(null);
+            }, 1350);
+          }
+        },
         onMidBattleBark: (line) => {
           setMidBattleBark(line);
           window.setTimeout(() => {
@@ -1359,7 +1377,7 @@ export function BattleScreen({
               type="button"
               onClick={() => {
                 soundEngine.playRiteClick();
-                onExit();
+                setPauseOpen(true);
               }}
               className="tap-target hud-text-shadow inline-flex items-center justify-center px-3 font-semibold transition-opacity opacity-88 hover:opacity-100"
               style={{
@@ -1367,7 +1385,7 @@ export function BattleScreen({
                 color: PALETTE.crossphase.white,
               }}
             >
-              Exit
+              {t(settings.language, 'nav.pause')}
             </button>
           </div>
 
@@ -1665,8 +1683,121 @@ export function BattleScreen({
         />
       )}
 
-      {/* Ultimate Cut-In Slash */}
-      <UltimateCutInSlash cutIn={cutIn} />
+      {/* Cumulative Total Damage Counter (counts smoothly from hit 1 to final impact) */}
+      {totalDamage && dialoguePhase === null && (
+        <div
+          className="pointer-events-none fixed right-4 lg:right-8 top-24 z-30 px-4 py-2 text-right"
+          style={{
+            background:
+              'linear-gradient(270deg, rgba(18, 17, 28, 0.88) 0%, rgba(18, 17, 28, 0.45) 85%, rgba(18, 17, 28, 0) 100%)',
+            borderRight: `3px solid ${
+              totalDamage.isCrit ? PALETTE.rite.bronzeLight : PALETTE.axiom.tealLight
+            }`,
+          }}
+        >
+          <div
+            className="uppercase tracking-widest font-semibold"
+            style={{ fontSize: '11px', color: PALETTE.crossphase.seam }}
+          >
+            {t(settings.language, 'battle.totalDamage')} ({totalDamage.hits} hit)
+          </div>
+          <div
+            className="font-mono-num font-bold leading-none mt-0.5"
+            style={{
+              fontSize: totalDamage.final ? '34px' : '28px',
+              color: totalDamage.isCrit ? PALETTE.rite.bronzeLight : PALETTE.crossphase.white,
+              textShadow: '0 2px 10px rgba(10, 9, 18, 0.9)',
+            }}
+          >
+            {totalDamage.total.toLocaleString()}
+          </div>
+        </div>
+      )}
+
+      {/* Ultimate Cut-In Slash (4-Layer Frame Breakout, honors reduceFlash) */}
+      <UltimateCutInSlash cutIn={cutIn} reduceFlash={settings.reduceFlash} />
+
+      {/* Pause Modal (Resume / Settings / Retry / Exit) */}
+      {pauseOpen && (
+        <div
+          role="dialog"
+          aria-modal="true"
+          aria-label="Pause Menu"
+          className="fixed inset-0 z-50 flex items-center justify-center p-4"
+          style={{ backgroundColor: 'rgba(20, 19, 30, 0.8)' }}
+        >
+          <div className="w-full max-w-sm surface-axiom-solid p-6 space-y-3">
+            <h2 className="font-display" style={{ fontSize: '24px', color: PALETTE.axiom.graphite }}>
+              {t(settings.language, 'nav.pause')}
+            </h2>
+            <button
+              type="button"
+              onClick={() => {
+                soundEngine.playAxiomClick();
+                setPauseOpen(false);
+              }}
+              className="tap-target w-full py-2.5 font-semibold"
+              style={{
+                backgroundColor: PALETTE.axiom.teal,
+                color: PALETTE.crossphase.white,
+                borderRadius: '3px',
+              }}
+            >
+              {t(settings.language, 'nav.resume')}
+            </button>
+            {onOpenSettings && (
+              <button
+                type="button"
+                onClick={() => {
+                  soundEngine.playAxiomClick();
+                  setPauseOpen(false);
+                  onOpenSettings();
+                }}
+                className="tap-target w-full py-2.5 font-semibold"
+                style={{
+                  backgroundColor: PALETTE.axiom.porcelainMuted,
+                  color: PALETTE.axiom.graphite,
+                  borderRadius: '3px',
+                }}
+              >
+                {t(settings.language, 'nav.settings')}
+              </button>
+            )}
+            <button
+              type="button"
+              onClick={() => {
+                soundEngine.playAxiomClick();
+                setPauseOpen(false);
+                onRematch();
+              }}
+              className="tap-target w-full py-2.5 font-semibold"
+              style={{
+                backgroundColor: PALETTE.axiom.porcelainMuted,
+                color: PALETTE.axiom.graphite,
+                borderRadius: '3px',
+              }}
+            >
+              {t(settings.language, 'nav.retry')}
+            </button>
+            <button
+              type="button"
+              onClick={() => {
+                soundEngine.playRiteClick();
+                setPauseOpen(false);
+                onExit();
+              }}
+              className="tap-target w-full py-2.5 font-semibold"
+              style={{
+                backgroundColor: PALETTE.rite.oxblood,
+                color: PALETTE.crossphase.white,
+                borderRadius: '3px',
+              }}
+            >
+              {t(settings.language, 'nav.exit')}
+            </button>
+          </div>
+        </div>
+      )}
 
       {/* Mid-Battle Surge Modal */}
       {battleState?.phase === 'awaiting_surge_pick' && (

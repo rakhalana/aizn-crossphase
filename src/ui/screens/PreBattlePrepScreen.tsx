@@ -15,9 +15,10 @@ import {
   buildAutoFitAllocations,
   getAllocationCost,
   getTotalAllocationCost,
-  pruneAllocationsToSquad,
 } from '../../data/upgrades';
 import { determineTeamResonance } from '../../engine/battleEngine';
+import { isValidMixedFactionSquad } from '../../engine/draftEngine';
+import { t } from '../../data/i18n';
 import type {
   CharacterPreBattleAllocation,
   SkillBranchChoice,
@@ -25,7 +26,11 @@ import type {
   UnitState,
 } from '../../engine/types';
 import { ArenaScene, type ProjectedAnchor } from '../../scene/ArenaScene';
-import { SQUAD_PRESET_COUNT, type SaveData } from '../../storage/saveStore';
+import {
+  buildAllocationsFromHeroProgress,
+  SQUAD_PRESET_COUNT,
+  type SaveData,
+} from '../../storage/saveStore';
 import { FieldModuleDrawer } from '../components/FieldModuleDrawer';
 import { QuickTeamDrawer } from '../components/QuickTeamDrawer';
 import { SquadFootplateOverlay } from '../components/SquadFootplateOverlay';
@@ -114,9 +119,11 @@ export function PreBattlePrepScreen({
   useAvatarSync();
 
   const gate = useMemo(() => contentGate ?? getContentGate(), [contentGate]);
+  const lang = saveData.settings.language;
   const stage = getStageByNumber(stageNumber);
   const budget = stage.allocationPoints;
   const showNumbers = saveData.settings.showCombatNumbers;
+  const isFixedSquadStage = Boolean(stage.fixedSquadIds && stage.fixedSquadIds.length > 0);
 
   const unlockedChars = useMemo(
     () =>
@@ -143,9 +150,11 @@ export function PreBattlePrepScreen({
     return filterReleasedSquad(activePreset.squadIds, gate);
   }, [stage.fixedSquadIds, activePreset.squadIds, gate]);
 
-  // Field Modules always start reset for each level/stage
-  const [allocations, setAllocations] = useState<Record<string, CharacterPreBattleAllocation>>({});
-  const [focusedSlotIndex, setFocusedSlotIndex] = useState<number>(1);
+  // Seed allocations from permanent Hero Build progression (saveData.heroProgress)
+  const [allocations, setAllocations] = useState<Record<string, CharacterPreBattleAllocation>>(() =>
+    buildAllocationsFromHeroProgress(saveData, squadIds),
+  );
+  const [focusedSlotIndex, setFocusedSlotIndex] = useState<number>(0);
   const [drawerMode, setDrawerMode] = useState<DrawerMode>('none');
   const [intelOpen, setIntelOpen] = useState<boolean>(false);
   const [editingName, setEditingName] = useState<boolean>(false);
@@ -162,15 +171,10 @@ export function PreBattlePrepScreen({
   const safehouseUnits = useMemo(() => buildSafehouseUnits(squadIds), [squadIds]);
   const unitIds = useMemo(() => safehouseUnits.map((u) => u.unitId), [safehouseUnits]);
 
-  // Reset Field Modules whenever entering a different stage
+  // Re-sync from permanent Hero Build when entering a stage or squad changes
   useEffect(() => {
-    setAllocations({});
-  }, [stageNumber]);
-
-  // Drop stale allocations if a character leaves the active squad via swap or preset switch
-  useEffect(() => {
-    setAllocations((prev) => pruneAllocationsToSquad(prev, squadIds));
-  }, [squadIds]);
+    setAllocations(buildAllocationsFromHeroProgress(saveData, squadIds));
+  }, [stageNumber, saveData.heroProgress, squadIds]);
 
   // Sync rename draft when switching presets
   useEffect(() => {
@@ -259,6 +263,8 @@ export function PreBattlePrepScreen({
   const usedBudget = getTotalAllocationCost(allocations);
   const remainingBudget = Math.max(0, budget - usedBudget);
   const resonance = useMemo(() => determineTeamResonance(squadIds, 'teamA'), [squadIds]);
+  const mixedFactionValid =
+    !stage.requireMixedFactions || isValidMixedFactionSquad(squadIds);
 
   const uniqueEnemies = useMemo(() => {
     const seen = new Set<string>();
@@ -683,8 +689,37 @@ export function PreBattlePrepScreen({
 
           {/* Bottom-Right: Clean Pill Controls (Quick Edit, Build Modules, Deploy) */}
           {drawerMode === 'none' && (
-            <div className="flex items-center gap-2.5 sm:gap-3">
-              {gate.allowSquadPresets && (
+            <div className="flex flex-wrap items-center justify-end gap-2.5 sm:gap-3">
+              {isFixedSquadStage && (
+                <span
+                  className="px-3 py-1.5 font-semibold"
+                  style={{
+                    fontSize: '13px',
+                    backgroundColor: 'rgba(20, 19, 30, 0.85)',
+                    color: PALETTE.crossphase.seam,
+                    border: `1px solid ${PALETTE.crossphase.seam}`,
+                    borderRadius: '9999px',
+                  }}
+                >
+                  {t(lang, 'prep.fixedSquad')} ({squadIds.length})
+                </span>
+              )}
+
+              {!mixedFactionValid && (
+                <span
+                  className="px-3 py-1.5 font-semibold"
+                  style={{
+                    fontSize: '13px',
+                    backgroundColor: PALETTE.semantic.hpDanger,
+                    color: PALETTE.crossphase.white,
+                    borderRadius: '9999px',
+                  }}
+                >
+                  {t(lang, 'prep.mixedRequired')}
+                </span>
+              )}
+
+              {gate.allowSquadPresets && !isFixedSquadStage && (
                 <button
                   type="button"
                   onClick={() => {
@@ -729,7 +764,7 @@ export function PreBattlePrepScreen({
                   size={17}
                   color={usedBudget > 0 ? PALETTE.crossphase.seam : PALETTE.rite.bronzeLight}
                 />
-                <span>Modules</span>
+                <span>{t(lang, 'prep.build')}</span>
                 <span
                   className="font-mono-num"
                   style={{
@@ -743,21 +778,27 @@ export function PreBattlePrepScreen({
 
               <button
                 type="button"
+                disabled={!mixedFactionValid}
                 onClick={() => {
+                  if (!mixedFactionValid) return;
                   soundEngine.playSeamWipe();
                   onLaunchBattle(squadIds, allocations);
                 }}
                 className="tap-target inline-flex items-center justify-center px-6 sm:px-7 py-2.5 font-display transition-transform hover:-translate-y-0.5"
                 style={{
                   fontSize: 'clamp(15px, 1.9vh, 18px)',
-                  backgroundColor: PALETTE.axiom.teal,
+                  backgroundColor: mixedFactionValid
+                    ? PALETTE.axiom.teal
+                    : PALETTE.axiom.slateMid,
                   color: PALETTE.crossphase.white,
                   border: `1.5px solid ${PALETTE.crossphase.seam}`,
                   borderRadius: '9999px',
+                  opacity: mixedFactionValid ? 1 : 0.55,
+                  cursor: mixedFactionValid ? 'pointer' : 'not-allowed',
                   boxShadow: '0 4px 18px rgba(10, 9, 18, 0.45)',
                 }}
               >
-                Deploy
+                {t(lang, 'nav.deploy')}
               </button>
             </div>
           )}
