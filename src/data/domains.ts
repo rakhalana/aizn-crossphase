@@ -19,15 +19,15 @@ export const DOMAIN_META: Record<
     color: PALETTE.domains.kinetic,
     darkColor: PALETTE.domains.kineticDark,
     tintColor: PALETTE.domains.kineticTint,
-    beats: 'phase',
+    beats: 'flux',
     weakTo: 'arcane',
   },
-  phase: {
+  flux: {
     label: 'Flux',
     shortLabel: 'FLX',
-    color: PALETTE.domains.phase,
-    darkColor: PALETTE.domains.phaseDark,
-    tintColor: PALETTE.domains.phaseTint,
+    color: PALETTE.domains.flux,
+    darkColor: PALETTE.domains.fluxDark,
+    tintColor: PALETTE.domains.fluxTint,
     beats: 'arcane',
     weakTo: 'kinetic',
   },
@@ -38,7 +38,7 @@ export const DOMAIN_META: Record<
     darkColor: PALETTE.domains.arcaneDark,
     tintColor: PALETTE.domains.arcaneTint,
     beats: 'kinetic',
-    weakTo: 'phase',
+    weakTo: 'flux',
   },
 };
 

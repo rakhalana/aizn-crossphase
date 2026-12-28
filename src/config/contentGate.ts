@@ -7,7 +7,7 @@ import { STAGES } from '../data/stages';
  * save data for those items remains intact in storage.
  */
 export const RELEASED_HERO_IDS: readonly string[] = ['kaelen', 'sera', 'lyra', 'dante'];
-export const RELEASED_STAGE_NUMBERS: readonly number[] = [1];
+export const RELEASED_STAGE_NUMBERS: readonly number[] = [1, 2, 3];
 
 export interface ContentGateConfig {
   unlockAll: boolean;
@@ -51,7 +51,7 @@ export function resolveContentGate(override?: ContentGateOverride): ContentGateC
       allowLocalDraft: true,
       allowSquadPresets: true,
       allowTeamBonusUi: true,
-      allowShardHeroUnlock: true,
+      allowShardHeroUnlock: false,
     };
   }
 
@@ -110,7 +110,9 @@ export function filterReleasedStages<T extends { stageNumber: number }>(
 export function filterReleasedSquad(
   squadIds: readonly string[],
   gate: ContentGateConfig = getContentGate(),
+  maxSlots = 4,
 ): string[] {
+  const cap = Math.max(1, Math.min(4, maxSlots));
   const seen = new Set<string>();
   const picked: string[] = [];
 
@@ -118,7 +120,7 @@ export function filterReleasedSquad(
     if (isHeroReleased(id, gate) && !seen.has(id)) {
       seen.add(id);
       picked.push(id);
-      if (picked.length === 4) return picked;
+      if (picked.length === cap) return picked;
     }
   }
 
@@ -126,7 +128,7 @@ export function filterReleasedSquad(
     if (!seen.has(id)) {
       seen.add(id);
       picked.push(id);
-      if (picked.length === 4) return picked;
+      if (picked.length === cap) return picked;
     }
   }
 

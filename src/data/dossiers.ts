@@ -30,8 +30,8 @@ export const CHARACTER_DOSSIERS: Record<string, CharacterDossier> = {
     weaponName: 'Twin Inertia Tonfa-Blades',
     traits: 'Impulsive, competitive, fiercely loyal to Dr. Renji and Kaelen, allergic to long speeches.',
     background:
-      'Recruited at twelve with the highest Phase-velocity score in a decade. After an abusive overclock paralyzed her for six months, Dr. Renji rebuilt her limiter and moved her to Kaelen squad.',
-    motivation: 'Prove humane limiter calibrations outperform Division Zero reckless overclocks.',
+      'Recruited at twelve with the highest Flux-velocity score in a decade. After an abusive push paralyzed her for six months, Dr. Renji rebuilt her limiter and moved her to Kaelen squad.',
+    motivation: 'Prove humane limiter calibrations outperform Division Zero reckless pushes.',
     fear: 'Losing motor control of her legs again.',
     quote: 'Too slow! By the time you finish chanting that verse, you are already three turns behind me.',
   },
