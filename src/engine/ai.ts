@@ -7,7 +7,7 @@ import {
   isUnitReadyForUltimate,
   previewAction,
 } from './resolver';
-import type { BattleCommand, BattleState, TeamId, UnitState } from './types';
+import type { BattleCommand, BattleState, PlannedIntent, TeamId, UnitState } from './types';
 
 function scorePreview(
   state: BattleState,
@@ -23,7 +23,8 @@ function scorePreview(
   if (command.type === 'GUARD') {
     const lowHp = actor.hp / actor.maxHp < 0.35;
     const spStarved = team.sp === 0;
-    return (lowHp ? 65 : 15) + (spStarved ? 20 : 0);
+    const clearStrainBonus = actor.strain === 1 ? 45 : 0;
+    return (lowHp ? 65 : 15) + (spStarved ? 20 : 0) + clearStrainBonus;
   }
 
   const skill = getEffectiveSkill(
@@ -32,7 +33,6 @@ function scorePreview(
     team,
   );
 
-  // Starting a telegraphed channel move when scripted turn is NOT active gets baseline score
   if (skill.channelSpec) {
     score += hasStatus(actor, 'channeling') ? -200 : 120;
   }
@@ -44,9 +44,14 @@ function scorePreview(
     if (!target || !target.alive) continue;
 
     if (target.team !== actor.team) {
-      // BAL-05: Strongly prioritize breaking an opposing Channeling unit!
       if (targetPreview.willBreakChannel) {
         score += 320;
+      }
+      if (targetPreview.willBreakSeamShell) {
+        score += 240;
+      }
+      if (targetPreview.willTriggerStagger) {
+        score += 130;
       }
 
       score += targetPreview.estimatedDamage * 0.45;
@@ -75,7 +80,6 @@ function scorePreview(
         }
       }
     } else {
-      // Friendly support valuation
       const missingHp = target.maxHp - target.hp;
       const hpRatio = target.hp / target.maxHp;
       if (targetPreview.estimatedHeal > 0) {
@@ -103,7 +107,6 @@ function scorePreview(
     }
   }
 
-  // BAL-05: Waive last-SP conservation penalty during emergency sustain (<45% HP)
   if (command.type === 'SKILL') {
     if (team.sp === 1 && !emergencySustain) score -= 95;
     else if (team.sp === 2 && !emergencySustain) score -= 35;
@@ -112,6 +115,130 @@ function scorePreview(
   }
 
   return score;
+}
+
+function selectBestTurnCommandForUnit(
+  state: BattleState,
+  actor: UnitState,
+  upcomingTurnNumber: number,
+): Extract<BattleCommand, { type: 'BASIC' | 'SKILL' | 'GUARD' }> {
+  const def = getCombatantById(actor.characterId);
+  const team = state.teams[actor.team];
+
+  if (
+    def.scriptedChannelFirstTurn &&
+    def.scriptedChannelEveryNTurns &&
+    def.skills.skill.channelSpec &&
+    !hasStatus(actor, 'seal') &&
+    !hasStatus(actor, 'backlash_lock') &&
+    !hasStatus(actor, 'channeling') &&
+    team.sp >= 1
+  ) {
+    const first = def.scriptedChannelFirstTurn;
+    const every = def.scriptedChannelEveryNTurns;
+    const isChannelTurn =
+      upcomingTurnNumber === first ||
+      (upcomingTurnNumber > first && (upcomingTurnNumber - first) % every === 0);
+    if (isChannelTurn) {
+      return { type: 'SKILL', actorId: actor.unitId, targetId: actor.unitId };
+    }
+  }
+
+  const candidates: Array<Extract<BattleCommand, { type: 'BASIC' | 'SKILL' | 'GUARD' }>> = [];
+
+  for (const targetId of getValidTargetIds(state, actor.unitId, 'basic')) {
+    candidates.push({ type: 'BASIC', actorId: actor.unitId, targetId });
+  }
+  for (const targetId of getValidTargetIds(state, actor.unitId, 'skill')) {
+    candidates.push({ type: 'SKILL', actorId: actor.unitId, targetId });
+  }
+  candidates.push({ type: 'GUARD', actorId: actor.unitId });
+
+  let bestCmd: Extract<BattleCommand, { type: 'BASIC' | 'SKILL' | 'GUARD' }> = candidates[0];
+  let bestScore = -Infinity;
+
+  for (const cmd of candidates) {
+    const score = scorePreview(state, actor, cmd);
+    if (score > bestScore) {
+      bestScore = score;
+      bestCmd = cmd;
+    }
+  }
+
+  return bestCmd;
+}
+
+export function computeUnitPlannedIntent(
+  state: BattleState,
+  unit: UnitState,
+): PlannedIntent | undefined {
+  if (!unit.alive) return undefined;
+
+  const ch = unit.statuses.find((s) => s.kind === 'channeling' && s.remainingTurns > 0);
+  if (ch && ch.channelSkillName) {
+    return {
+      actionKind: 'skill',
+      skillName: ch.channelSkillName,
+    };
+  }
+
+  const upcomingTurnNumber = unit.turnCounter + 1;
+  const cmd = selectBestTurnCommandForUnit(state, unit, upcomingTurnNumber);
+  if (cmd.type === 'GUARD') {
+    return {
+      actionKind: 'guard',
+      skillName: 'Guard / Analyze',
+      targetId: unit.unitId,
+    };
+  }
+
+  const team = state.teams[unit.team];
+  const actionKind = cmd.type === 'BASIC' ? 'basic' : 'skill';
+  const skill = getEffectiveSkill(unit, actionKind, team);
+  return {
+    actionKind,
+    skillName: skill.name,
+    targetId: cmd.targetId,
+  };
+}
+
+function isPlannedIntentStillValid(state: BattleState, unit: UnitState): boolean {
+  const intent = unit.plannedIntent;
+  if (!intent) return false;
+  if (hasStatus(unit, 'channeling')) return false;
+
+  if (intent.actionKind === 'guard') return true;
+  const cmdType = intent.actionKind === 'basic' ? 'BASIC' : 'SKILL';
+  const validTargets = getValidTargetIds(state, unit.unitId, intent.actionKind);
+  if (intent.targetId && !validTargets.includes(intent.targetId)) {
+    return false;
+  }
+  const preview = previewAction(state, {
+    type: cmdType,
+    actorId: unit.unitId,
+    targetId: intent.targetId,
+  });
+  return preview.valid;
+}
+
+/**
+ * GAP-08: Pre-computes deterministic next-turn intent for enemy AI units
+ * so Vector Lock can truthfully reveal their upcoming action and target.
+ */
+export function refreshAiPlannedIntents(state: BattleState, forceRecompute = false): void {
+  for (const unit of state.units) {
+    if (unit.team !== 'teamB') {
+      unit.plannedIntent = undefined;
+      continue;
+    }
+    if (!unit.alive) {
+      unit.plannedIntent = undefined;
+      continue;
+    }
+    if (forceRecompute || !isPlannedIntentStillValid(state, unit)) {
+      unit.plannedIntent = computeUnitPlannedIntent(state, unit);
+    }
+  }
 }
 
 export function chooseAiUltimateInterrupt(
@@ -152,47 +279,18 @@ export function chooseAiTurnCommand(state: BattleState): BattleCommand {
     throw new Error('Cannot choose AI command without a living active unit.');
   }
 
-  // Scripted Boss / Elite Channeling cadence (e.g. Malakor Turn 2/5/8, Colossus Turn 2/5/8)
-  const def = getCombatantById(actor.characterId);
-  const team = state.teams[actor.team];
-  if (
-    def.scriptedChannelFirstTurn &&
-    def.scriptedChannelEveryNTurns &&
-    def.skills.skill.channelSpec &&
-    !hasStatus(actor, 'seal') &&
-    !hasStatus(actor, 'channeling') &&
-    team.sp >= 1
-  ) {
-    const first = def.scriptedChannelFirstTurn;
-    const every = def.scriptedChannelEveryNTurns;
-    const isChannelTurn =
-      actor.turnCounter === first ||
-      (actor.turnCounter > first && (actor.turnCounter - first) % every === 0);
-    if (isChannelTurn) {
-      return { type: 'SKILL', actorId: actor.unitId, targetId: actor.unitId };
+  // Honor pre-committed plannedIntent for teamB when still legal (keeps Vector Lock truthful)
+  if (actor.team === 'teamB' && actor.plannedIntent && isPlannedIntentStillValid(state, actor)) {
+    const intent = actor.plannedIntent;
+    if (intent.actionKind === 'guard') {
+      return { type: 'GUARD', actorId: actor.unitId };
     }
+    return {
+      type: intent.actionKind === 'basic' ? 'BASIC' : 'SKILL',
+      actorId: actor.unitId,
+      targetId: intent.targetId,
+    };
   }
 
-  const candidates: Array<Extract<BattleCommand, { type: 'BASIC' | 'SKILL' | 'GUARD' }>> = [];
-
-  for (const targetId of getValidTargetIds(state, actor.unitId, 'basic')) {
-    candidates.push({ type: 'BASIC', actorId: actor.unitId, targetId });
-  }
-  for (const targetId of getValidTargetIds(state, actor.unitId, 'skill')) {
-    candidates.push({ type: 'SKILL', actorId: actor.unitId, targetId });
-  }
-  candidates.push({ type: 'GUARD', actorId: actor.unitId });
-
-  let bestCmd: BattleCommand = candidates[0];
-  let bestScore = -Infinity;
-
-  for (const cmd of candidates) {
-    const score = scorePreview(state, actor, cmd);
-    if (score > bestScore) {
-      bestScore = score;
-      bestCmd = cmd;
-    }
-  }
-
-  return bestCmd;
+  return selectBestTurnCommandForUnit(state, actor, actor.turnCounter);
 }

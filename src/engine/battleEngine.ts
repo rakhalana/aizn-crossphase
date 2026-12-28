@@ -1,20 +1,27 @@
 import { getCombatantById } from '../data/combatants';
 import { getStageByNumber } from '../data/stages';
 import { resolveUpgradeModifier, SURGE_CARDS } from '../data/upgrades';
+import { refreshAiPlannedIntents } from './ai';
 import { nextRandom, pickUniqueFromPool, rollChance } from './rng';
 import {
   applyDamageToUnit,
   applyHealToUnit,
   applyShieldToUnit,
+  applyStaggerDamageToUnit,
   applyStatusToUnit,
+  breakSeamShellIfPresent,
   breakUnitChannel,
   canBreakChannelWith,
   cleanseDebuffs,
   computeDamageEstimate,
+  computePushHpCost,
   detectCrossPhaseReaction,
   getEffectiveAtk,
   getEffectiveSkill,
   getEnemyTeam,
+  getResetAV,
+  getStaggerDamageAmount,
+  getStaggerMaxForCombatant,
   getStatusStacks,
   grantCcImmunity,
   hasAnyDebuff,
@@ -90,13 +97,29 @@ function buildUnit(params: {
   resonance: TeamResonanceKind;
   statScale: number;
   allocation?: CharacterPreBattleAllocation;
+  heroLevel?: number;
+  withSeamShell?: boolean;
 }): UnitState {
-  const { characterId, team, slotIndex, resonance, statScale, allocation } = params;
+  const {
+    characterId,
+    team,
+    slotIndex,
+    resonance,
+    statScale,
+    allocation,
+    heroLevel = 1,
+    withSeamShell = false,
+  } = params;
   const def = getCombatantById(characterId);
 
-  const maxHp = Math.round(def.stats.hp * statScale);
-  let atk = Math.round(def.stats.atk * statScale);
-  const defStat = Math.round(def.stats.def * statScale);
+  // Permanent hero level scaling (+4% HP/ATK/DEF per level above 1 for playable units)
+  const levelScale =
+    def.combatantKind === 'playable' && heroLevel > 1 ? 1 + (heroLevel - 1) * 0.04 : 1;
+  const combinedScale = statScale * levelScale;
+
+  const maxHp = Math.round(def.stats.hp * combinedScale);
+  let atk = Math.round(def.stats.atk * combinedScale);
+  const defStat = Math.round(def.stats.def * combinedScale);
   let spd = Math.round(def.stats.spd * (statScale > 1 ? 1 + (statScale - 1) * 0.35 : 1));
   let effectHit = def.stats.effectHit;
   let effectRes = def.stats.effectRes;
@@ -117,8 +140,11 @@ function buildUnit(params: {
     effectRes += 0.3;
   }
 
+  const staggerMax = getStaggerMaxForCombatant(def.combatantKind);
+  const unitId = `${team}_${slotIndex}_${characterId}`;
+
   const unit: UnitState = {
-    unitId: `${team}_${slotIndex}_${characterId}`,
+    unitId,
     characterId,
     combatantKind: def.combatantKind,
     name: def.name,
@@ -145,7 +171,19 @@ function buildUnit(params: {
     energy: startingEnergy,
     currentAV: 0,
     alive: true,
-    statuses: [],
+    strain: 0,
+    stagger: staggerMax,
+    staggerMax,
+    statuses: withSeamShell
+      ? [
+          {
+            kind: 'seam_shell',
+            remainingTurns: 99,
+            stacks: 1,
+            sourceUnitId: unitId,
+          },
+        ]
+      : [],
     upgradeModifier: resolveUpgradeModifier(characterId, allocation),
   };
 
@@ -156,7 +194,6 @@ function buildUnit(params: {
 function applyOpeningPassives(state: BattleState, events: BattleEvent[]): void {
   for (const unit of state.units) {
     if (!unit.alive) continue;
-    // Sera Signature Passive (Slipstream Entry): +12% AV Advance at battle/wave start
     if (unit.passiveId === 'slipstream_entry') {
       const delta = applyAvAdvance(unit, 12);
       if (delta > 0) {
@@ -181,12 +218,17 @@ function cloneState(state: BattleState): BattleState {
   return {
     ...state,
     pendingWaves: state.pendingWaves.map((w) => [...w]),
+    turnReinforcements: state.turnReinforcements.map((r) => ({
+      ...r,
+      enemyIds: [...r.enemyIds],
+    })),
     teams: {
       teamA: { ...state.teams.teamA, activeSurges: [...state.teams.teamA.activeSurges] },
       teamB: { ...state.teams.teamB, activeSurges: [...state.teams.teamB.activeSurges] },
     },
     units: state.units.map((u) => ({
       ...u,
+      plannedIntent: u.plannedIntent ? { ...u.plannedIntent } : undefined,
       statuses: u.statuses.map((s) => ({ ...s })),
       upgradeModifier: { ...u.upgradeModifier },
     })),
@@ -209,6 +251,33 @@ function shouldOfferSingleWaveSurge(state: BattleState): boolean {
   return state.totalWaves === 1 && state.surgeMeter >= 100;
 }
 
+function spawnDueReinforcements(state: BattleState, events: BattleEvent[]): void {
+  for (const rein of state.turnReinforcements) {
+    if (rein.triggered) continue;
+    if (state.playerTurnsElapsed >= rein.onTurn) {
+      rein.triggered = true;
+      const existingEnemySlots = state.units.filter((u) => u.team === 'teamB').length;
+      const spawnedIds: string[] = [];
+      rein.enemyIds.forEach((charId, idx) => {
+        const unit = buildUnit({
+          characterId: charId,
+          team: 'teamB',
+          slotIndex: existingEnemySlots + idx,
+          resonance: state.teams.teamB.resonance,
+          statScale: state.enemyStatScale,
+          withSeamShell: Boolean(rein.withSeamShell),
+        });
+        state.units.push(unit);
+        spawnedIds.push(unit.unitId);
+      });
+      if (spawnedIds.length > 0) {
+        events.push({ type: 'REINFORCEMENT_SPAWNED', unitIds: spawnedIds });
+        refreshAiPlannedIntents(state);
+      }
+    }
+  }
+}
+
 function checkWinnerOrWaveTransition(state: BattleState, events: BattleEvent[]): boolean {
   const livingA = getLivingUnitsForTeam(state, 'teamA');
   const livingB = getLivingUnitsForTeam(state, 'teamB');
@@ -218,6 +287,15 @@ function checkWinnerOrWaveTransition(state: BattleState, events: BattleEvent[]):
     state.winner = 'teamB';
     state.activeUnitId = null;
     events.push({ type: 'BATTLE_FINISHED', winner: 'teamB' });
+    return true;
+  }
+
+  // Stage 2 Survive-N-Turns objective (e.g. evacuation turns completed)
+  if (state.surviveTurns !== undefined && state.playerTurnsElapsed >= state.surviveTurns) {
+    state.phase = 'finished';
+    state.winner = 'teamA';
+    state.activeUnitId = null;
+    events.push({ type: 'BATTLE_FINISHED', winner: 'teamA' });
     return true;
   }
 
@@ -261,8 +339,11 @@ function spawnNextWave(state: BattleState, events: BattleEvent[]): void {
   const stage = state.stageNumber ? getStageByNumber(state.stageNumber) : undefined;
   const waveConfig = stage?.waves[state.waveIndex];
   const statScale = waveConfig?.statScale ?? state.enemyStatScale;
+  const seamShellSlots =
+    state.enemyInitialSeamShellSlots?.[state.waveIndex] ?? waveConfig?.seamShellSlots ?? [];
   const teamBResonance = determineTeamResonance(nextWaveIds, 'teamB');
 
+  // Preserve teamA units INCLUDING their Beban/strain (strain does NOT clear across waves!)
   state.units = state.units.filter((u) => u.team === 'teamA');
   const newEnemies = nextWaveIds.map((charId, idx) =>
     buildUnit({
@@ -271,17 +352,19 @@ function spawnNextWave(state: BattleState, events: BattleEvent[]): void {
       slotIndex: idx,
       resonance: teamBResonance,
       statScale,
+      withSeamShell: seamShellSlots.includes(idx),
     }),
   );
   state.units.push(...newEnemies);
 
   for (const ally of getLivingUnitsForTeam(state, 'teamA')) {
-    ally.currentAV = getBaseAV(ally);
+    ally.currentAV = getResetAV(ally);
   }
   state.teams.teamB.resonance = teamBResonance;
   state.teams.teamB.sp = teamBResonance === 'crimson_litany' ? 4 : 3;
 
   applyOpeningPassives(state, events);
+  refreshAiPlannedIntents(state, true);
 
   events.push({
     type: 'WAVE_STARTED',
@@ -295,6 +378,7 @@ function tickEndOfTurnStatuses(unit: UnitState, events: BattleEvent[]): void {
 
   const oldSpd = getEffectiveSpd(unit);
   let recoveredHardCc = false;
+  let staggeredExpired = false;
 
   if (unit.shield > 0 && unit.shieldTurns > 0) {
     unit.shieldTurns -= 1;
@@ -305,8 +389,8 @@ function tickEndOfTurnStatuses(unit: UnitState, events: BattleEvent[]): void {
 
   const remaining = [];
   for (const st of unit.statuses) {
-    if (st.kind === 'guard' || st.kind === 'channeling') {
-      // Guard and Channeling persist until the unit's NEXT turn start
+    if (st.kind === 'guard' || st.kind === 'channeling' || st.kind === 'seam_shell') {
+      // Guard & Channeling persist until NEXT turn start; Seam Shell persists until broken by Crossphase
       remaining.push(st);
       continue;
     }
@@ -314,6 +398,9 @@ function tickEndOfTurnStatuses(unit: UnitState, events: BattleEvent[]): void {
     if (st.remainingTurns <= 0) {
       if (isHardCcStatus(st.kind)) {
         recoveredHardCc = true;
+      }
+      if (st.kind === 'staggered') {
+        staggeredExpired = true;
       }
       events.push({
         type: 'STATUS_REMOVED',
@@ -327,6 +414,10 @@ function tickEndOfTurnStatuses(unit: UnitState, events: BattleEvent[]): void {
   }
 
   unit.statuses = remaining;
+
+  if (staggeredExpired && unit.staggerMax > 0 && unit.stagger === 0) {
+    unit.stagger = unit.staggerMax;
+  }
 
   const newSpd = getEffectiveSpd(unit);
   if (oldSpd !== newSpd) {
@@ -362,13 +453,11 @@ function processStartOfTurn(
   unit: UnitState,
   events: BattleEvent[],
 ): 'act' | 'skip' | 'died' | 'channel_released' {
-  // Reset per-turn passive guards across all units
   for (const u of state.units) {
     u.passiveTriggeredThisTurn = false;
   }
   unit.turnCounter += 1;
 
-  // Remove previous Guard status
   const guardIdx = unit.statuses.findIndex((s) => s.kind === 'guard');
   if (guardIdx >= 0) {
     unit.statuses.splice(guardIdx, 1);
@@ -380,7 +469,6 @@ function processStartOfTurn(
     });
   }
 
-  // Lyra Signature Passive (Consecrated Salt): Shielded allies heal 4% of Lyra's Max HP at turn start
   if (unit.alive && unit.shield > 0) {
     const lyra = state.units.find(
       (u) => u.alive && u.team === unit.team && u.passiveId === 'consecrated_salt',
@@ -396,7 +484,6 @@ function processStartOfTurn(
     }
   }
 
-  // Tick Hex Burn DoT (True Damage, ignores DEF & Shield)
   const hexBurn = unit.statuses.find((s) => s.kind === 'hex_burn');
   if (hexBurn && unit.alive) {
     const source = state.units.find((u) => u.unitId === hexBurn.sourceUnitId) ?? unit;
@@ -420,15 +507,13 @@ function processStartOfTurn(
     }
   }
 
-  // Check Stun skip
   if (hasStatus(unit, 'stun')) {
     events.push({ type: 'TURN_SKIPPED_STUN', unitId: unit.unitId });
     tickEndOfTurnStatuses(unit, events);
-    unit.currentAV = getBaseAV(unit);
+    unit.currentAV = getResetAV(unit);
     return 'skip';
   }
 
-  // Release unbroken telegraphed Channeling attack automatically at 0 SP
   const channelIdx = unit.statuses.findIndex((s) => s.kind === 'channeling');
   if (channelIdx >= 0) {
     const ch = unit.statuses[channelIdx];
@@ -454,10 +539,10 @@ function processStartOfTurn(
         energyGain: 0,
         ...channelSpec.payload,
       };
-      executeResolvedSkill(state, unit, payloadSkill, 'skill', undefined, events, true);
+      executeResolvedSkill(state, unit, payloadSkill, 'skill', undefined, events, true, false);
       if (unit.alive) {
         tickEndOfTurnStatuses(unit, events);
-        unit.currentAV = getBaseAV(unit);
+        unit.currentAV = getResetAV(unit);
       }
       return 'channel_released';
     }
@@ -496,6 +581,7 @@ function advanceToNextPlayableTurn(state: BattleState, events: BattleEvent[]): v
     const outcome = processStartOfTurn(state, nextUnit, events);
     if (outcome === 'act') {
       state.phase = 'awaiting_action';
+      refreshAiPlannedIntents(state);
       return;
     }
     if (outcome === 'died' || outcome === 'channel_released') {
@@ -512,10 +598,20 @@ function executeSkillAction(
   actionKind: Exclude<ActionKind, 'guard'>,
   requestedTargetId: string | undefined,
   events: BattleEvent[],
-): void {
+  push = false,
+): { axiomBacklash: boolean } {
   const casterTeam = state.teams[actor.team];
   const skill = getEffectiveSkill(actor, actionKind, casterTeam);
-  executeResolvedSkill(state, actor, skill, actionKind, requestedTargetId, events, false);
+  return executeResolvedSkill(
+    state,
+    actor,
+    skill,
+    actionKind,
+    requestedTargetId,
+    events,
+    false,
+    push,
+  );
 }
 
 function executeResolvedSkill(
@@ -526,15 +622,60 @@ function executeResolvedSkill(
   requestedTargetId: string | undefined,
   events: BattleEvent[],
   isChannelPayload: boolean,
-): void {
+  push: boolean,
+): { axiomBacklash: boolean } {
   const casterTeam = state.teams[actor.team];
 
-  // Start telegraphed Channeling instead of immediate damage if channelSpec is present
+  let pushOutputMult = 1.0;
+  let paySp = true;
+  let axiomBacklash = false;
+
+  if (push && actionKind === 'skill' && !isChannelPayload) {
+    const hpCost = computePushHpCost(actor);
+    actor.hp = Math.max(1, actor.hp - hpCost);
+    const boosted = casterTeam.sp >= 1;
+    if (boosted) {
+      pushOutputMult = 1.25;
+      paySp = true;
+    } else {
+      pushOutputMult = 1.0;
+      paySp = false;
+    }
+
+    const wasStrained = actor.strain === 1;
+    actor.strain = 1;
+    let backlash: 'axiom_delay' | 'rite_lock' | null = null;
+    if (wasStrained) {
+      if (actor.faction === 'axiom') {
+        backlash = 'axiom_delay';
+        axiomBacklash = true;
+      } else {
+        backlash = 'rite_lock';
+        // Duration 2: ticks to 1 at end of current turn -> locks next full turn (Skill, Push, & Ultimate)
+        applyStatusToUnit(
+          state,
+          actor,
+          actor,
+          { kind: 'backlash_lock', duration: 2, stacks: 1, baseChance: 1 },
+          events,
+        );
+      }
+    }
+
+    events.push({
+      type: 'PUSH_ACTIVATED',
+      unitId: actor.unitId,
+      hpCost,
+      boosted,
+      backlash,
+    });
+  }
+
   if (skill.channelSpec && !isChannelPayload) {
     if (actionKind === 'ultimate') {
       modifyEnergy(actor, -100, events);
     } else {
-      modifyTeamSp(casterTeam, skill.spDelta, events);
+      if (paySp) modifyTeamSp(casterTeam, skill.spDelta, events);
       modifyEnergy(actor, skill.energyGain, events);
     }
     events.push({
@@ -543,6 +684,7 @@ function executeResolvedSkill(
       actionKind,
       skillName: skill.name,
       targetIds: [actor.unitId],
+      pushed: push || undefined,
     });
 
     if (skill.channelSpec.channelShieldAmount) {
@@ -574,7 +716,7 @@ function executeResolvedSkill(
       skillName: skill.channelSpec.payloadSkillName,
       breakCondition: skill.channelSpec.breakCondition,
     });
-    return;
+    return { axiomBacklash };
   }
 
   const { primary, adjacent } = resolveTargetsForSkill(state, actor, skill, requestedTargetId);
@@ -595,9 +737,10 @@ function executeResolvedSkill(
       actionKind,
       skillName: skill.name,
       targetIds: allTargets.map((t) => t.unitId),
+      pushed: push || undefined,
     });
     if (!isChannelPayload) {
-      modifyTeamSp(casterTeam, skill.spDelta, events);
+      if (paySp) modifyTeamSp(casterTeam, skill.spDelta, events);
       modifyEnergy(actor, skill.energyGain, events);
     }
   }
@@ -659,9 +802,14 @@ function executeResolvedSkill(
         bonusDmgPct += skill.bonusDmgIfMarked;
       }
 
-      if (reaction === 'resonant_collapse') {
+      if (reaction === 'crossphase_collapse') {
         const surgeMult = casterTeam.activeSurges.includes('crossphase_resonance') ? 1.35 : 1;
         bonusDmgPct += 0.25 * surgeMult;
+      }
+
+      // Break Seam Shell immediately when a Crossphase reaction triggers on this hit
+      if (reaction !== null && hasStatus(target, 'seam_shell')) {
+        breakSeamShellIfPresent(state, target, actor, events);
       }
 
       const atkMult = isPrimary
@@ -686,6 +834,7 @@ function executeResolvedSkill(
           defIgnore: skill.defIgnore,
           bonusDmgPct,
           bonusCritRate,
+          pushOutputMult,
           isAoe,
           shieldShred: skill.shieldShred,
           shatterAllShields: skill.shatterAllShields,
@@ -717,8 +866,19 @@ function executeResolvedSkill(
           anyKoScored = true;
         }
 
-        // Cross-Phase Reaction resolution
-        if (reaction === 'phase_fracture' && target.alive) {
+        // Universal Stagger Gauge damage (Domain advantage + Crossphase reaction)
+        if (target.alive) {
+          const staggerDmg = getStaggerDamageAmount(actionKind, est.domainRelation, reaction);
+          if (staggerDmg > 0) {
+            applyStaggerDamageToUnit(state, target, actor, staggerDmg, events);
+          }
+        }
+
+        // Crossphase Reaction resolution
+        if (reaction === 'crossphase_fracture' && target.alive) {
+          if (actor.team === 'teamA') {
+            state.reactionsTriggered += 1;
+          }
           const sigilIdx = target.statuses.findIndex((s) => s.kind === 'rite_sigil');
           if (sigilIdx >= 0) {
             target.statuses.splice(sigilIdx, 1);
@@ -735,7 +895,7 @@ function executeResolvedSkill(
           );
           events.push({
             type: 'REACTION_TRIGGERED',
-            reaction: 'phase_fracture',
+            reaction: 'crossphase_fracture',
             sourceId: actor.unitId,
             targetId: target.unitId,
             bonusDamage: bonusTrueDmg,
@@ -772,7 +932,10 @@ function executeResolvedSkill(
           if (actor.team === 'teamA' && state.mode === 'vs_ai') {
             state.surgeMeter = Math.min(100, state.surgeMeter + 35);
           }
-        } else if (reaction === 'resonant_collapse') {
+        } else if (reaction === 'crossphase_collapse') {
+          if (actor.team === 'teamA') {
+            state.reactionsTriggered += 1;
+          }
           const lock = target.statuses.find((s) => s.kind === 'vector_lock');
           if (lock) {
             lock.stacks -= 1;
@@ -788,7 +951,7 @@ function executeResolvedSkill(
           }
           events.push({
             type: 'REACTION_TRIGGERED',
-            reaction: 'resonant_collapse',
+            reaction: 'crossphase_collapse',
             sourceId: actor.unitId,
             targetId: target.unitId,
             bonusDamage: Math.round(dmgAmount * 0.2),
@@ -812,7 +975,6 @@ function executeResolvedSkill(
           }
         }
 
-        // Vespera Hex Burn Detonation
         if (skill.detonateHexBurn && isPrimary && target.alive) {
           const burn = target.statuses.find((s) => s.kind === 'hex_burn');
           if (burn) {
@@ -844,14 +1006,12 @@ function executeResolvedSkill(
         }
       }
 
-      // Apply target statuses
       if (isPrimary && target.alive && skill.targetStatuses) {
         for (const spec of skill.targetStatuses) {
           applyStatusToUnit(state, actor, target, spec, events, bonusChance);
         }
       }
 
-      // AV Pushback
       if (target.alive) {
         const pushPct = isPrimary ? (skill.avPushbackPct ?? 0) : (skill.adjacentAvPushbackPct ?? 0);
         if (pushPct > 0) {
@@ -867,18 +1027,22 @@ function executeResolvedSkill(
         }
       }
     } else {
-      // Friendly target: Cleanse, Heal, Shield, AV Advance, Ally Buffs
       if (skill.cleanseCount) {
         cleanseDebuffs(target, skill.cleanseCount, events, actor);
       }
       if (skill.healCasterMaxHpPct) {
-        applyHealToUnit(actor, target, actor.maxHp * skill.healCasterMaxHpPct, events);
+        applyHealToUnit(
+          actor,
+          target,
+          actor.maxHp * skill.healCasterMaxHpPct * pushOutputMult,
+          events,
+        );
       }
       if (skill.shieldCasterMaxHpPct) {
         applyShieldToUnit(
           actor,
           target,
-          actor.maxHp * skill.shieldCasterMaxHpPct,
+          actor.maxHp * skill.shieldCasterMaxHpPct * pushOutputMult,
           skill.shieldDuration ?? 2,
           events,
           state,
@@ -906,7 +1070,6 @@ function executeResolvedSkill(
   for (const t of primary) resolveSingleTarget(t, true);
   for (const t of adjacent) resolveSingleTarget(t, false);
 
-  // Isolde Signature Passive (Kindled Ash): hitting >= 2 marked enemies grants +15% Crit DMG (2t)
   if (actor.alive && actor.passiveId === 'kindled_ash' && markedTargetsHitCount >= 2) {
     events.push({
       type: 'PASSIVE_TRIGGERED',
@@ -923,7 +1086,6 @@ function executeResolvedSkill(
     );
   }
 
-  // Bonus energy for hitting Domain Advantage (+10 once per action) + Surge Meter (AUD-04)
   if (anyDomainAdvantage && actor.alive) {
     modifyEnergy(actor, 10, events);
     if (actor.team === 'teamA' && state.mode === 'vs_ai' && actionKind === 'skill') {
@@ -931,24 +1093,20 @@ function executeResolvedSkill(
     }
   }
 
-  // KO energy refund (Kaelen Ultimate)
   if (anyKoScored && skill.refundEnergyOnKo && actor.alive) {
     modifyEnergy(actor, skill.refundEnergyOnKo, events);
   }
 
-  // Ultimate Overdrive Energy refund
   if (actionKind === 'ultimate' && actor.upgradeModifier.ultEnergyRefund && actor.alive) {
     modifyEnergy(actor, actor.upgradeModifier.ultEnergyRefund, events);
   }
 
-  // Self statuses (e.g. Mira Reflect, Noel Taunt, Pylon Construct Taunt)
   if (actor.alive && skill.selfStatuses) {
     for (const spec of skill.selfStatuses) {
       applyStatusToUnit(state, actor, actor, spec, events);
     }
   }
 
-  // Adjacent allies Shield (Pylon Aegis-Construct Lattice Wall)
   if (actor.alive && skill.shieldAdjacentAlliesMaxHpPct) {
     const adjacentAllies = getLivingUnitsForTeam(state, actor.team).filter(
       (u) => u.unitId !== actor.unitId && Math.abs(u.slotIndex - actor.slotIndex) === 1,
@@ -957,7 +1115,7 @@ function executeResolvedSkill(
       applyShieldToUnit(
         actor,
         adj,
-        actor.maxHp * skill.shieldAdjacentAlliesMaxHpPct,
+        actor.maxHp * skill.shieldAdjacentAlliesMaxHpPct * pushOutputMult,
         skill.shieldDuration ?? 2,
         events,
         state,
@@ -965,7 +1123,6 @@ function executeResolvedSkill(
     }
   }
 
-  // Brand 1 random opposing unit (Choir Stigmatist Zealot Fervor / Rite Reliquary)
   if (actor.alive && skill.brandRandomEnemyStatus) {
     const livingOpponents = getLivingUnitsForTeam(state, getEnemyTeam(actor.team));
     if (livingOpponents.length > 0) {
@@ -978,13 +1135,17 @@ function executeResolvedSkill(
     }
   }
 
-  // Lowest-HP ally bonus heal/shield (Dante Basic / Noel Skill)
   if (actor.alive && skill.healLowestAllyMaxHpPct) {
     const lowest = getLivingUnitsForTeam(state, actor.team).sort(
       (a, b) => a.hp / a.maxHp - b.hp / b.maxHp,
     )[0];
     if (lowest) {
-      applyHealToUnit(actor, lowest, actor.maxHp * skill.healLowestAllyMaxHpPct, events);
+      applyHealToUnit(
+        actor,
+        lowest,
+        actor.maxHp * skill.healLowestAllyMaxHpPct * pushOutputMult,
+        events,
+      );
     }
   }
   if (actor.alive && skill.shieldLowestAllyMaxHpPct) {
@@ -995,14 +1156,13 @@ function executeResolvedSkill(
     applyShieldToUnit(
       actor,
       targetAlly,
-      actor.maxHp * skill.shieldLowestAllyMaxHpPct,
+      actor.maxHp * skill.shieldLowestAllyMaxHpPct * pushOutputMult,
       skill.shieldDuration ?? 2,
       events,
       state,
     );
   }
 
-  // Team SP / Energy gains
   if (skill.teamSpGain) {
     modifyTeamSp(casterTeam, skill.teamSpGain, events);
   }
@@ -1011,6 +1171,8 @@ function executeResolvedSkill(
       modifyEnergy(ally, skill.teamEnergyGain, events);
     }
   }
+
+  return { axiomBacklash };
 }
 
 function flushInterruptQueue(
@@ -1022,7 +1184,7 @@ function flushInterruptQueue(
     const actor = state.units.find((u) => u.unitId === next.unitId);
     if (!actor || !isUnitReadyForUltimate(actor)) continue;
 
-    executeSkillAction(state, actor, 'ultimate', next.targetId, events);
+    executeSkillAction(state, actor, 'ultimate', next.targetId, events, false);
 
     if (checkWinnerOrWaveTransition(state, events)) {
       return state.phase;
@@ -1086,6 +1248,7 @@ export function createBattleState(setup: BattleSetup): {
   events: BattleEvent[];
 } {
   const events: BattleEvent[] = [];
+  const stageDef = setup.stageNumber ? getStageByNumber(setup.stageNumber) : undefined;
   const teamAResonance = determineTeamResonance(setup.teamACharacterIds, 'teamA');
   const firstEnemyWave =
     setup.teamBWaveCharacterIds && setup.teamBWaveCharacterIds.length > 0
@@ -1097,6 +1260,8 @@ export function createBattleState(setup: BattleSetup): {
       : [];
   const teamBResonance = determineTeamResonance(firstEnemyWave, 'teamB');
   const statScale = setup.teamBStatScale ?? 1;
+  const initialSeamSlots =
+    setup.enemyInitialSeamShellSlots?.[0] ?? stageDef?.waves[0]?.seamShellSlots ?? [];
 
   const teamAUnits = setup.teamACharacterIds.map((charId, idx) =>
     buildUnit({
@@ -1106,6 +1271,7 @@ export function createBattleState(setup: BattleSetup): {
       resonance: teamAResonance,
       statScale: 1,
       allocation: setup.teamAAllocations?.[charId],
+      heroLevel: setup.teamAHeroLevels?.[charId] ?? 1,
     }),
   );
 
@@ -1116,7 +1282,12 @@ export function createBattleState(setup: BattleSetup): {
       slotIndex: idx,
       resonance: teamBResonance,
       statScale,
+      withSeamShell: initialSeamSlots.includes(idx),
     }),
+  );
+
+  const reinforcements = (setup.turnReinforcements ?? stageDef?.turnReinforcements ?? []).map(
+    (r) => ({ ...r, enemyIds: [...r.enemyIds], triggered: false }),
   );
 
   const state: BattleState = {
@@ -1129,6 +1300,14 @@ export function createBattleState(setup: BattleSetup): {
     pendingWaves: remainingWaves,
     enemyStatScale: statScale,
     turnCount: 0,
+    playerTurnsElapsed: 0,
+    surviveTurns: setup.surviveTurns ?? stageDef?.surviveTurns,
+    turnReinforcements: reinforcements,
+    enemyInitialSeamShellSlots: setup.enemyInitialSeamShellSlots,
+    reactionsTriggered: 0,
+    seamShellsBroken: 0,
+    channelsBroken: 0,
+    allyKoCount: 0,
     initiativeSide: 'teamA',
     teams: {
       teamA: {
@@ -1164,6 +1343,7 @@ export function createBattleState(setup: BattleSetup): {
   });
 
   applyOpeningPassives(state, events);
+  refreshAiPlannedIntents(state, true);
   advanceToNextPlayableTurn(state, events);
   return { state, events };
 }
@@ -1179,7 +1359,6 @@ export function dispatchCommand(
     return { nextState: state, events };
   }
 
-  // 1. Mid-Battle Surge Card Selection
   if (command.type === 'PICK_SURGE') {
     if (
       state.phase !== 'awaiting_surge_pick' ||
@@ -1197,6 +1376,7 @@ export function dispatchCommand(
       const active = state.units.find((u) => u.unitId === state.activeUnitId && u.alive);
       if (active && active.currentAV === 0) {
         state.phase = 'awaiting_action';
+        refreshAiPlannedIntents(state);
       } else {
         advanceToNextPlayableTurn(state, events);
       }
@@ -1204,7 +1384,6 @@ export function dispatchCommand(
     return { nextState: state, events };
   }
 
-  // 2. Local 4v4 Pass Interrupt Window
   if (command.type === 'PASS_INTERRUPT') {
     if (
       state.phase !== 'awaiting_interrupt_window' ||
@@ -1217,7 +1396,6 @@ export function dispatchCommand(
     return { nextState: state, events };
   }
 
-  // 3. Ultimate Interrupt Queue
   if (command.type === 'QUEUE_ULTIMATE') {
     const actor = state.units.find((u) => u.unitId === command.actorId);
     if (!actor || !isUnitReadyForUltimate(actor)) {
@@ -1263,11 +1441,12 @@ export function dispatchCommand(
     const currentActive = state.units.find((u) => u.unitId === state.activeUnitId);
     if (!currentActive || !currentActive.alive) {
       advanceToNextPlayableTurn(state, events);
+    } else {
+      refreshAiPlannedIntents(state);
     }
     return { nextState: state, events };
   }
 
-  // 4. Standard Turn Action (BASIC, SKILL, GUARD)
   if (state.phase !== 'awaiting_action' || state.activeUnitId !== command.actorId) {
     return { nextState: state, events };
   }
@@ -1278,14 +1457,20 @@ export function dispatchCommand(
   }
 
   const team = state.teams[actor.team];
+  let axiomBacklash = false;
 
   if (command.type === 'SKILL') {
-    if (team.sp < 1 || hasStatus(actor, 'seal')) {
+    const isPush = Boolean(command.push);
+    if (hasStatus(actor, 'seal') || hasStatus(actor, 'backlash_lock')) {
       return { nextState: state, events };
     }
-    executeSkillAction(state, actor, 'skill', command.targetId, events);
+    if (!isPush && team.sp < 1) {
+      return { nextState: state, events };
+    }
+    const res = executeSkillAction(state, actor, 'skill', command.targetId, events, isPush);
+    axiomBacklash = res.axiomBacklash;
   } else if (command.type === 'BASIC') {
-    executeSkillAction(state, actor, 'basic', command.targetId, events);
+    executeSkillAction(state, actor, 'basic', command.targetId, events, false);
   } else if (command.type === 'GUARD') {
     events.push({
       type: 'ACTION_EXECUTED',
@@ -1296,6 +1481,10 @@ export function dispatchCommand(
     });
     modifyTeamSp(team, 1, events);
     modifyEnergy(actor, 15, events);
+    if (actor.strain === 1) {
+      actor.strain = 0;
+      events.push({ type: 'STRAIN_CLEARED', unitId: actor.unitId });
+    }
     applyStatusToUnit(
       state,
       actor,
@@ -1305,10 +1494,25 @@ export function dispatchCommand(
     );
   }
 
-  // End-of-turn cleanup and AV reset for acting unit
+  if (actor.team === 'teamA') {
+    state.playerTurnsElapsed += 1;
+    spawnDueReinforcements(state, events);
+  }
+
   if (actor.alive) {
     tickEndOfTurnStatuses(actor, events);
-    actor.currentAV = getBaseAV(actor);
+    actor.currentAV = getResetAV(actor);
+    if (axiomBacklash) {
+      const delta = applyAvPushback(actor, 40);
+      if (delta > 0) {
+        events.push({
+          type: 'AV_SHIFTED',
+          targetId: actor.unitId,
+          deltaAV: Math.round(delta),
+          direction: 'pushback',
+        });
+      }
+    }
     if (command.type === 'SKILL' && actor.upgradeModifier.skillSelfAvAdvancePct) {
       const delta = applyAvAdvance(actor, actor.upgradeModifier.skillSelfAvAdvancePct);
       if (delta > 0) {
@@ -1320,7 +1524,13 @@ export function dispatchCommand(
         });
       }
     }
+    // Re-plan this enemy's next-turn intent right after its turn completes
+    if (actor.team === 'teamB') {
+      actor.plannedIntent = undefined;
+    }
   }
+
+  refreshAiPlannedIntents(state);
 
   if (checkWinnerOrWaveTransition(state, events)) {
     return { nextState: state, events };
@@ -1331,7 +1541,6 @@ export function dispatchCommand(
     return { nextState: state, events };
   }
 
-  // Local 4v4 Fair Interrupt Window
   if (state.mode === 'local_draft') {
     const opposingTeam = getEnemyTeam(actor.team);
     const readyOpponents = getLivingUnitsForTeam(state, opposingTeam).filter(

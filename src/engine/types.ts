@@ -1,9 +1,10 @@
 export type Faction = 'axiom' | 'rite';
-export type Domain = 'kinetic' | 'phase' | 'arcane';
+export type Domain = 'kinetic' | 'flux' | 'arcane';
 export type Role = 'striker' | 'breaker' | 'disruptor' | 'warden' | 'tactician';
 export type TeamId = 'teamA' | 'teamB';
 export type BattleMode = 'vs_ai' | 'local_draft';
 export type CombatantKind = 'playable' | 'regular_enemy' | 'elite' | 'boss' | 'relay';
+export type ReactionKind = 'crossphase_fracture' | 'crossphase_collapse';
 
 export type ActionKind = 'basic' | 'skill' | 'guard' | 'ultimate';
 
@@ -33,7 +34,9 @@ export type StatusKind =
   | 'guard'
   | 'cc_immunity'
   | 'channeling'
-  | 'staggered';
+  | 'staggered'
+  | 'backlash_lock'
+  | 'seam_shell';
 
 export type ChannelBreakCondition =
   | 'hard_cc'
@@ -167,7 +170,6 @@ export interface CharacterDefinition extends CombatantDefinition {
   combatantKind: 'playable';
   starterUnlocked: boolean;
   unlockStage?: number;
-  unlockShardCost?: number;
 }
 
 export interface EnemyDefinition extends CombatantDefinition {
@@ -221,9 +223,9 @@ export interface CharacterUpgradeTree {
 
 export interface CharacterPreBattleAllocation {
   characterId: string;
-  skillBranch?: SkillBranchChoice; // costs 1 AP
-  statTuning?: StatTuningChoice; // costs 1 AP
-  ultOverdrive?: boolean; // costs 2 AP
+  skillBranch?: SkillBranchChoice;
+  statTuning?: StatTuningChoice;
+  ultOverdrive?: boolean;
 }
 
 export type SurgeCardId =
@@ -241,25 +243,41 @@ export interface SurgeCardDefinition {
   tag: string;
 }
 
+export interface TurnReinforcementSpec {
+  onTurn: number;
+  enemyIds: string[];
+  withSeamShell?: boolean;
+  triggered?: boolean;
+}
+
 export interface StageWaveConfig {
   enemyCount: number;
-  enemies: string[]; // authored wave composition (replaces playable-clone randomization)
-  enemyPool?: string[]; // optional legacy fallback
+  enemies: string[];
+  enemyPool?: string[];
   statScale: number;
   isBossWave?: boolean;
+  seamShellSlots?: number[];
 }
 
 export interface StageDefinition {
   stageNumber: number;
   name: string;
   subtitle: string;
+  recommendedLevel: number;
   allocationPoints: number;
   surgeMode: 'disabled' | 'single_wave_meter' | 'wave_intermission';
   surgeThreshold?: number;
+  fixedSquadIds?: string[];
+  requireMixedFactions?: boolean;
+  surviveTurns?: number;
+  turnReinforcements?: TurnReinforcementSpec[];
   waves: StageWaveConfig[];
+  firstClearUnlockIds?: string[];
   firstClearUnlockId?: string;
   firstClearShards: number;
   repeatClearShards: number;
+  star2Target?: { kind: 'reactions' | 'seam_shell' | 'channel_break' | 'survive'; target: number };
+  star3MaxTurns?: number;
 }
 
 export interface ActiveStatus {
@@ -274,6 +292,12 @@ export interface ActiveStatus {
   channelStaggerDefReduction?: number;
   channelStaggerDuration?: number;
   channelSourceSkill?: 'skill' | 'ultimate' | 'phase2';
+}
+
+export interface PlannedIntent {
+  actionKind: Exclude<ActionKind, 'ultimate'>;
+  skillName: string;
+  targetId?: string;
 }
 
 export interface UnitState {
@@ -306,6 +330,10 @@ export interface UnitState {
   energy: number; // 0..100
   currentAV: number;
   alive: boolean;
+  strain: 0 | 1; // Beban: 0 or 1, cleared only by Guard
+  stagger: number;
+  staggerMax: number;
+  plannedIntent?: PlannedIntent;
   statuses: ActiveStatus[];
   upgradeModifier: CharacterUpgradeModifier;
 }
@@ -329,9 +357,13 @@ export interface BattleSetup {
   stageNumber?: number;
   teamACharacterIds: string[];
   teamBCharacterIds: string[];
-  teamBWaveCharacterIds?: string[][]; // multi-wave enemy rosters for vs AI
+  teamBWaveCharacterIds?: string[][];
   teamBStatScale?: number;
   teamAAllocations?: Record<string, CharacterPreBattleAllocation>;
+  teamAHeroLevels?: Record<string, number>;
+  surviveTurns?: number;
+  turnReinforcements?: TurnReinforcementSpec[];
+  enemyInitialSeamShellSlots?: Record<number, number[]>;
 }
 
 export interface BattleState {
@@ -345,6 +377,15 @@ export interface BattleState {
   enemyStatScale: number;
 
   turnCount: number;
+  playerTurnsElapsed: number;
+  surviveTurns?: number;
+  turnReinforcements: TurnReinforcementSpec[];
+  enemyInitialSeamShellSlots?: Record<number, number[]>;
+  reactionsTriggered: number;
+  seamShellsBroken: number;
+  channelsBroken: number;
+  allyKoCount: number;
+
   initiativeSide: TeamId;
   teams: Record<TeamId, TeamState>;
   units: UnitState[];
@@ -359,7 +400,7 @@ export interface BattleState {
 
   interruptQueue: QueuedUltimate[];
   interruptWindowTeam: TeamId | null;
-  surgeMeter: number; // 0..100 for single-wave surge triggers
+  surgeMeter: number;
   surgeTriggered: boolean;
   offeredSurges: SurgeCardId[];
 }
@@ -369,6 +410,7 @@ export type BattleCommand =
       type: 'BASIC' | 'SKILL' | 'GUARD';
       actorId: string;
       targetId?: string;
+      push?: boolean;
     }
   | {
       type: 'QUEUE_ULTIMATE';
@@ -403,10 +445,14 @@ export interface TargetActionPreview {
   shieldDamage: number;
   willBreakShield: boolean;
   willBreakChannel: boolean;
+  willBreakSeamShell: boolean;
+  estimatedStaggerDamage: number;
+  willTriggerStagger: boolean;
   estimatedHeal: number;
   estimatedShieldGrant: number;
   domainRelation: DomainRelation;
-  triggersReaction: 'phase_fracture' | 'resonant_collapse' | null;
+  triggersReaction: ReactionKind | null;
+  willConsumeMark?: { kind: 'vector_lock' | 'rite_sigil'; stacksConsumed: number };
   ccChances: Array<{ kind: StatusKind; chance: number; blockedByImmunity: boolean }>;
   avShiftPct: number;
 }
@@ -416,6 +462,10 @@ export interface ActionPreview {
   reason?: string;
   actorId: string;
   actionKind: ActionKind;
+  push?: boolean;
+  pushHpCost?: number;
+  willTriggerBacklash?: boolean;
+  willClearStrain?: boolean;
   spDelta: number;
   energyGain: number;
   targets: TargetActionPreview[];
@@ -432,7 +482,16 @@ export type BattleEvent =
       actionKind: ActionKind;
       skillName: string;
       targetIds: string[];
+      pushed?: boolean;
     }
+  | {
+      type: 'PUSH_ACTIVATED';
+      unitId: string;
+      hpCost: number;
+      boosted: boolean;
+      backlash: 'axiom_delay' | 'rite_lock' | null;
+    }
+  | { type: 'STRAIN_CLEARED'; unitId: string }
   | {
       type: 'ULTIMATE_INTERRUPTED';
       actorId: string;
@@ -449,7 +508,7 @@ export type BattleEvent =
       type: 'CHANNEL_BROKEN';
       unitId: string;
       breakerId: string;
-      breakType: 'hard_cc' | 'shield_break' | 'cross_phase';
+      breakType: 'hard_cc' | 'shield_break' | 'cross_phase' | 'stagger';
       staggerDefReduction: number;
     }
   | { type: 'CHANNEL_RELEASED'; unitId: string; skillName: string }
@@ -466,6 +525,10 @@ export type BattleEvent =
       domainRelation: DomainRelation;
       shieldBroken: boolean;
     }
+  | { type: 'SEAM_SHELL_BROKEN'; targetId: string; breakerId: string }
+  | { type: 'STAGGER_DAMAGE'; targetId: string; amount: number; remaining: number }
+  | { type: 'STAGGERED'; targetId: string; breakerId: string }
+  | { type: 'REINFORCEMENT_SPAWNED'; unitIds: string[] }
   | { type: 'HEAL_APPLIED'; sourceId: string; targetId: string; amount: number }
   | { type: 'SHIELD_APPLIED'; sourceId: string; targetId: string; amount: number }
   | {
@@ -491,7 +554,7 @@ export type BattleEvent =
     }
   | {
       type: 'REACTION_TRIGGERED';
-      reaction: 'phase_fracture' | 'resonant_collapse';
+      reaction: ReactionKind;
       sourceId: string;
       targetId: string;
       bonusDamage: number;

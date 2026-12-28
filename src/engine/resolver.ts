@@ -17,6 +17,7 @@ import type {
   BattleState,
   ChannelBreakCondition,
   DomainRelation,
+  ReactionKind,
   SkillDefinition,
   StatusApplicationSpec,
   StatusKind,
@@ -40,6 +41,7 @@ const BUFF_STATUSES = new Set<StatusKind>([
   'cc_immunity',
 ]);
 
+// Note: backlash_lock and seam_shell are intentionally NOT cleanseable debuffs.
 const DEBUFF_STATUSES = new Set<StatusKind>([
   'vector_lock',
   'rite_sigil',
@@ -91,8 +93,46 @@ export function isUnitReadyForUltimate(unit: UnitState): boolean {
     unit.alive &&
     unit.energy >= 100 &&
     !hasStatus(unit, 'stun') &&
-    !hasStatus(unit, 'seal')
+    !hasStatus(unit, 'seal') &&
+    !hasStatus(unit, 'backlash_lock')
   );
+}
+
+export function computePushHpCost(unit: UnitState): number {
+  if (!unit.alive || unit.hp <= 1) return 0;
+  const rawCost = Math.max(1, Math.round(unit.maxHp * 0.1));
+  return Math.min(unit.hp - 1, rawCost);
+}
+
+export function getResetAV(unit: UnitState): number {
+  const base = getBaseAV(unit);
+  // Beban Axiom ("masa depan terpinjam"): giliran berikutnya datang 10% lebih lambat
+  if (unit.faction === 'axiom' && unit.strain === 1) {
+    return base * 1.1;
+  }
+  return base;
+}
+
+export function getStaggerMaxForCombatant(kind: UnitState['combatantKind']): number {
+  if (kind === 'boss') return 240;
+  if (kind === 'elite') return 120;
+  if (kind === 'regular_enemy') return 60;
+  return 0;
+}
+
+export function getStaggerDamageAmount(
+  actionKind: Exclude<ActionKind, 'guard'>,
+  domainRelation: DomainRelation,
+  reaction: ReactionKind | null,
+): number {
+  let total = 0;
+  if (domainRelation === 'advantage') {
+    total += actionKind === 'ultimate' ? 30 : actionKind === 'skill' ? 20 : 10;
+  }
+  if (reaction !== null) {
+    total += 30;
+  }
+  return total;
 }
 
 export function isHardCcBlocked(unit: UnitState): boolean {
@@ -109,10 +149,15 @@ export function isHardCcBlocked(unit: UnitState): boolean {
 
 export function canBreakChannelWith(
   unit: UnitState,
-  breakType: 'hard_cc' | 'shield_break' | 'cross_phase',
+  breakType: 'hard_cc' | 'shield_break' | 'cross_phase' | 'stagger',
 ): boolean {
   const ch = unit.statuses.find((s) => s.kind === 'channeling' && s.remainingTurns > 0);
   if (!ch) return false;
+  if (breakType === 'stagger') {
+    // Shield-gated Colossus still requires shield break unless already unshielded
+    if (unit.passiveId === 'colossus_shield_gate' && unit.shield > 0) return false;
+    return true;
+  }
   const cond: ChannelBreakCondition = ch.channelBreakCondition ?? 'hard_cc';
   if (cond === 'cross_phase_or_hard_cc') {
     return breakType === 'cross_phase' || breakType === 'hard_cc';
@@ -124,7 +169,7 @@ export function breakUnitChannel(
   state: BattleState,
   target: UnitState,
   breaker: UnitState,
-  breakType: 'hard_cc' | 'shield_break' | 'cross_phase',
+  breakType: 'hard_cc' | 'shield_break' | 'cross_phase' | 'stagger',
   events: BattleEvent[],
 ): boolean {
   if (!target.alive) return false;
@@ -132,16 +177,15 @@ export function breakUnitChannel(
   if (idx < 0) return false;
 
   const ch = target.statuses[idx];
-  const cond: ChannelBreakCondition = ch.channelBreakCondition ?? 'hard_cc';
-  const validBreak =
-    cond === 'cross_phase_or_hard_cc'
-      ? breakType === 'cross_phase' || breakType === 'hard_cc'
-      : cond === breakType;
-  if (!validBreak) return false;
+  if (!canBreakChannelWith(target, breakType)) return false;
 
   target.statuses.splice(idx, 1);
   const defDrop = ch.channelStaggerDefReduction ?? 0.2;
   const duration = ch.channelStaggerDuration ?? 1;
+
+  if (breaker.team === 'teamA') {
+    state.channelsBroken += 1;
+  }
 
   events.push({
     type: 'STATUS_REMOVED',
@@ -157,7 +201,6 @@ export function breakUnitChannel(
     staggerDefReduction: defDrop,
   });
 
-  // Apply Staggered (-DEF) exposed state
   const existing = target.statuses.find((s) => s.kind === 'staggered');
   if (existing) {
     existing.remainingTurns = Math.max(existing.remainingTurns, duration);
@@ -184,6 +227,103 @@ export function breakUnitChannel(
     state.surgeMeter = Math.min(100, state.surgeMeter + 25);
   }
 
+  return true;
+}
+
+export function applyStaggerDamageToUnit(
+  state: BattleState,
+  target: UnitState,
+  breaker: UnitState,
+  amount: number,
+  events: BattleEvent[],
+): boolean {
+  if (!target.alive || amount <= 0 || target.staggerMax <= 0 || target.stagger <= 0) {
+    return false;
+  }
+  // Shield-Gated Colossus cannot be Staggered by gauge while its Channeling Shield holds
+  if (
+    target.passiveId === 'colossus_shield_gate' &&
+    target.shield > 0 &&
+    hasStatus(target, 'channeling')
+  ) {
+    return false;
+  }
+
+  target.stagger = Math.max(0, target.stagger - amount);
+  events.push({
+    type: 'STAGGER_DAMAGE',
+    targetId: target.unitId,
+    amount,
+    remaining: target.stagger,
+  });
+
+  if (target.stagger === 0) {
+    events.push({
+      type: 'STAGGERED',
+      targetId: target.unitId,
+      breakerId: breaker.unitId,
+    });
+    const delta = applyAvPushback(target, 25);
+    if (delta > 0) {
+      events.push({
+        type: 'AV_SHIFTED',
+        targetId: target.unitId,
+        deltaAV: Math.round(delta),
+        direction: 'pushback',
+      });
+    }
+    if (canBreakChannelWith(target, 'stagger')) {
+      breakUnitChannel(state, target, breaker, 'stagger', events);
+    }
+    const existing = target.statuses.find((s) => s.kind === 'staggered');
+    if (existing) {
+      existing.remainingTurns = Math.max(existing.remainingTurns, 1);
+      existing.value = Math.max(existing.value ?? 0, 0.2);
+    } else {
+      target.statuses.push({
+        kind: 'staggered',
+        remainingTurns: 1,
+        stacks: 1,
+        sourceUnitId: breaker.unitId,
+        value: 0.2,
+      });
+      events.push({
+        type: 'STATUS_APPLIED',
+        sourceId: breaker.unitId,
+        targetId: target.unitId,
+        kind: 'staggered',
+        duration: 1,
+        stacks: 1,
+      });
+    }
+    return true;
+  }
+  return false;
+}
+
+export function breakSeamShellIfPresent(
+  state: BattleState,
+  target: UnitState,
+  breaker: UnitState,
+  events: BattleEvent[],
+): boolean {
+  const idx = target.statuses.findIndex((s) => s.kind === 'seam_shell');
+  if (idx < 0) return false;
+  target.statuses.splice(idx, 1);
+  if (breaker.team === 'teamA') {
+    state.seamShellsBroken += 1;
+  }
+  events.push({
+    type: 'STATUS_REMOVED',
+    targetId: target.unitId,
+    kind: 'seam_shell',
+    reason: 'consumed',
+  });
+  events.push({
+    type: 'SEAM_SHELL_BROKEN',
+    targetId: target.unitId,
+    breakerId: breaker.unitId,
+  });
   return true;
 }
 
@@ -216,10 +356,23 @@ export function getEffectiveEffectRes(unit: UnitState): number {
   if (unit.passiveId === 'anchor_of_the_line' && unit.shield > 0) {
     res += 0.15;
   }
-  if (hasStatus(unit, 'rite_sigil')) {
-    res -= 0.1;
-  }
+  // GAP-07: Rite Sigil now reduces healing & shield received by 25% instead of Effect RES.
   return res;
+}
+
+export function getIncomingHealMultiplier(target: UnitState): number {
+  let mult = 1.0;
+  if (hasStatus(target, 'rite_sigil')) {
+    mult *= 0.75; // Rite Sigil: -25% healing received
+  }
+  if (target.faction === 'rite' && target.strain === 1) {
+    mult *= 0.8; // Beban Rite ("masa lalu menempel"): -20% healing received
+  }
+  return mult;
+}
+
+export function getIncomingShieldMultiplier(target: UnitState): number {
+  return hasStatus(target, 'rite_sigil') ? 0.75 : 1.0; // Rite Sigil: -25% shield received
 }
 
 export function hasAnyEnemyWithRiteSigil(state: BattleState, team: TeamId): boolean {
@@ -366,7 +519,6 @@ export function getValidTargetIds(
       return livingEnemies.map((u) => u.unitId);
     case 'single_enemy':
     case 'blast_enemy': {
-      // AUD-02 / BAL-02: Taunt locks Basic and Skill, while Ultimate Interrupts bypass Taunt
       if (actionKind !== 'ultimate') {
         const taunters = livingEnemies.filter((e) => hasStatus(e, 'taunt'));
         if (taunters.length > 0) {
@@ -428,16 +580,16 @@ export function detectCrossPhaseReaction(
   target: UnitState,
   casterTeam: TeamState,
   actionKind: ActionKind,
-): 'phase_fracture' | 'resonant_collapse' | null {
+): ReactionKind | null {
   if (casterTeam.resonance !== 'cross_phase') return null;
   if (actionKind !== 'skill' && actionKind !== 'ultimate') return null;
   if (caster.team === target.team) return null;
 
   if (caster.faction === 'axiom' && hasStatus(target, 'rite_sigil')) {
-    return 'phase_fracture';
+    return 'crossphase_fracture';
   }
   if (caster.faction === 'rite' && getStatusStacks(target, 'vector_lock') > 0) {
-    return 'resonant_collapse';
+    return 'crossphase_collapse';
   }
   return null;
 }
@@ -461,6 +613,8 @@ export function computeDamageEstimate(params: {
   defIgnore?: number;
   bonusDmgPct?: number;
   bonusCritRate?: number;
+  pushOutputMult?: number;
+  ignoreSeamShell?: boolean;
   isAoe?: boolean;
   shieldShred?: boolean;
   shatterAllShields?: boolean;
@@ -475,6 +629,8 @@ export function computeDamageEstimate(params: {
     defIgnore = 0,
     bonusDmgPct = 0,
     bonusCritRate = 0,
+    pushOutputMult = 1.0,
+    ignoreSeamShell = false,
     isAoe = false,
     shieldShred = false,
     shatterAllShields = false,
@@ -498,7 +654,7 @@ export function computeDamageEstimate(params: {
     totalDefIgnore += 0.15;
   }
 
-  // BAL-04: Mono-Faction Resonance scaling riders
+  // Mono-Faction Resonance scaling riders
   if (casterTeam.resonance === 'axiom_overclock' && vectorLockStacks >= 3) {
     totalDefIgnore += 0.1;
   }
@@ -511,7 +667,8 @@ export function computeDamageEstimate(params: {
   }
 
   const effectiveAtk = getEffectiveAtk(caster);
-  const rawDamage = (effectiveAtk * atkMult + caster.def * defMult) * (1 + totalBonusDmg);
+  const rawDamage =
+    (effectiveAtk * atkMult + caster.def * defMult) * (1 + totalBonusDmg) * pushOutputMult;
 
   const staggered = target.statuses.find((s) => s.kind === 'staggered');
   const staggerDefDrop = staggered?.value ?? 0;
@@ -525,8 +682,10 @@ export function computeDamageEstimate(params: {
   const domainMult = getDomainMultiplier(domainRelation);
   const guardMult = hasStatus(target, 'guard') ? 0.65 : 1.0;
 
+  // Cangkang Celah: serangan biasa hanya memberi 25% damage sampai dipecahkan oleh 1 Crossphase
+  const seamShellMult = !ignoreSeamShell && hasStatus(target, 'seam_shell') ? 0.25 : 1.0;
+
   let aoeMult = isAoe && hasStatus(target, 'aoe_mitigation') ? 0.7 : 1.0;
-  // Noel's Signature Passive (Anchor of the Line): -10% blast/AoE damage to other allies while Noel is Shielded
   if (isAoe && state) {
     const hasShieldedNoel = state.units.some(
       (u) =>
@@ -541,7 +700,6 @@ export function computeDamageEstimate(params: {
     }
   }
 
-  // Archon Phase 1 Dual Relay Tether mitigation (-25% per living Relay)
   let relayMult = 1.0;
   if (target.passiveId === 'archon_meridian_core' && state) {
     const livingRelays = state.units.filter(
@@ -561,7 +719,9 @@ export function computeDamageEstimate(params: {
 
   const nonCrit = Math.max(
     1,
-    Math.round(rawDamage * defMitigation * domainMult * guardMult * aoeMult * relayMult),
+    Math.round(
+      rawDamage * defMitigation * domainMult * guardMult * aoeMult * relayMult * seamShellMult,
+    ),
   );
   const crit = Math.max(1, Math.round(nonCrit * getEffectiveCritDmg(caster)));
 
@@ -620,7 +780,6 @@ export function applyStatusToUnit(
   const oldSpd = getEffectiveSpd(target);
   const stacksToAdd = spec.stacks ?? 1;
 
-  // Hard CC breaks compatible Channeling immediately and inflicts Staggered
   if (isHardCcStatus(spec.kind) && canBreakChannelWith(target, 'hard_cc')) {
     breakUnitChannel(state, target, source, 'hard_cc', events);
   }
@@ -751,7 +910,6 @@ export function cleanseDebuffs(
     grantCcImmunity(target, events);
   }
 
-  // Dr. Renji Signature Passive (Triage Telemetry): cleansing a debuff heals ally 8% of Renji Max HP
   if (removed > 0 && caster && caster.alive && caster.passiveId === 'triage_telemetry') {
     events.push({
       type: 'PASSIVE_TRIGGERED',
@@ -789,7 +947,10 @@ export function stripBuffs(
             ? 1
             : Math.min(
                 0.95,
-                Math.max(0.1, baseChance * (1 + source.effectHit) * (1 - getEffectiveEffectRes(target))),
+                Math.max(
+                  0.1,
+                  baseChance * (1 + source.effectHit) * (1 - getEffectiveEffectRes(target)),
+                ),
               ),
         );
         state.rngState = roll.nextState;
@@ -811,7 +972,10 @@ export function stripBuffs(
         ? 1
         : Math.min(
             0.95,
-            Math.max(0.1, baseChance * (1 + source.effectHit) * (1 - getEffectiveEffectRes(target))),
+            Math.max(
+              0.1,
+              baseChance * (1 + source.effectHit) * (1 - getEffectiveEffectRes(target)),
+            ),
           ),
     );
     state.rngState = roll.nextState;
@@ -870,7 +1034,8 @@ export function applyHealToUnit(
   events: BattleEvent[],
 ): number {
   if (!target.alive || amount <= 0) return 0;
-  const rounded = Math.max(1, Math.round(amount));
+  const scaled = amount * getIncomingHealMultiplier(target);
+  const rounded = Math.max(1, Math.round(scaled));
   const actual = Math.min(target.maxHp - target.hp, rounded);
   target.hp += actual;
   if (actual > 0) {
@@ -893,8 +1058,7 @@ export function applyShieldToUnit(
   state?: BattleState,
 ): number {
   if (!target.alive || amount <= 0) return 0;
-  let scaled = amount;
-  // BAL-04: Crimson Litany boosts Shield strength +12% while any enemy carries Rite Sigil
+  let scaled = amount * getIncomingShieldMultiplier(target);
   if (
     state &&
     state.teams[source.team].resonance === 'crimson_litany' &&
@@ -929,14 +1093,14 @@ export function triggerArchonPhase2IfNeeded(
   }
 
   target.bossPhase = 2;
-  target.domain = 'phase';
+  target.domain = 'flux';
   cleanseDebuffs(target, 'all', events);
 
   events.push({
     type: 'BOSS_PHASE_SHIFT',
     unitId: target.unitId,
     newPhase: 2,
-    newDomain: 'phase',
+    newDomain: 'flux',
   });
 
   const def = getCombatantById(target.characterId);
@@ -1042,11 +1206,9 @@ export function applyDamageToUnit(params: {
     if (source.team === 'teamA' && state.mode === 'vs_ai') {
       state.surgeMeter = Math.min(100, state.surgeMeter + 25);
     }
-    // Break Shield-Gated Boss Channel (Siege Colossus MK-Zero)
     if (target.alive && canBreakChannelWith(target, 'shield_break')) {
       breakUnitChannel(state, target, source, 'shield_break', events);
     }
-    // Mira Signature Passive (Siege Momentum): +15 Energy & +15% AV Advance on Shield Break
     if (source.alive && source.passiveId === 'siege_momentum') {
       events.push({
         type: 'PASSIVE_TRIGGERED',
@@ -1067,7 +1229,6 @@ export function applyDamageToUnit(params: {
     }
   }
 
-  // Lyra's Sanctum Ward counter: hitting a shielded ally brands the attacker with Rite Sigil
   if (
     !isTrueDamage &&
     hadShieldBeforeHit &&
@@ -1084,7 +1245,6 @@ export function applyDamageToUnit(params: {
     );
   }
 
-  // Mira / Effigy-Husk Reflect counter: reflects 25% of direct damage back to attacker once
   if (
     !isTrueDamage &&
     !ignoreReflect &&
@@ -1125,6 +1285,9 @@ export function applyDamageToUnit(params: {
     target.shieldTurns = 0;
     target.statuses = [];
     killed = true;
+    if (target.team === 'teamA') {
+      state.allyKoCount += 1;
+    }
     events.push({
       type: 'UNIT_DEFEATED',
       unitId: target.unitId,
@@ -1138,7 +1301,6 @@ export function applyDamageToUnit(params: {
       state.surgeMeter = Math.min(100, state.surgeMeter + 35);
     }
 
-    // Stage 8 Relay Backlash: 500 True DMG to Archon + +2 SP to opposing team
     if (target.passiveId === 'relay_backlash') {
       events.push({
         type: 'PASSIVE_TRIGGERED',
@@ -1168,7 +1330,6 @@ export function applyDamageToUnit(params: {
     if (!isTrueDamage && source.team !== target.team) {
       modifyEnergy(target, 10, events);
     }
-    // Check Archon Phase 2 threshold after surviving a hit
     triggerArchonPhase2IfNeeded(target, events);
   }
 
@@ -1188,6 +1349,7 @@ export function previewAction(
         : command.type === 'GUARD'
           ? 'guard'
           : 'ultimate';
+  const isPush = command.type === 'SKILL' && Boolean(command.push);
 
   if (!actor || !actor.alive) {
     return {
@@ -1205,14 +1367,15 @@ export function previewAction(
   const team = state.teams[actor.team];
 
   if (actionKind === 'skill') {
-    if (team.sp < 1) {
+    if (hasStatus(actor, 'backlash_lock')) {
       return {
         valid: false,
-        reason: 'Insufficient Team SP.',
+        reason: 'Locked by Backlash (Basic or Guard only).',
         actorId: actor.unitId,
         actionKind,
-        spDelta: -1,
-        energyGain: 30,
+        push: isPush,
+        spDelta: 0,
+        energyGain: 0,
         targets: [],
         timelineGhosts: [],
       };
@@ -1223,6 +1386,20 @@ export function previewAction(
         reason: 'Unit is Sealed.',
         actorId: actor.unitId,
         actionKind,
+        push: isPush,
+        spDelta: -1,
+        energyGain: 30,
+        targets: [],
+        timelineGhosts: [],
+      };
+    }
+    if (!isPush && team.sp < 1) {
+      return {
+        valid: false,
+        reason: 'Insufficient Team SP (enable Push to cast at 0 SP).',
+        actorId: actor.unitId,
+        actionKind,
+        push: false,
         spDelta: -1,
         energyGain: 30,
         targets: [],
@@ -1234,8 +1411,9 @@ export function previewAction(
   if (actionKind === 'ultimate' && !isUnitReadyForUltimate(actor)) {
     return {
       valid: false,
-      reason:
-        hasStatus(actor, 'seal') || hasStatus(actor, 'stun')
+      reason: hasStatus(actor, 'backlash_lock')
+        ? 'Ultimate locked by Backlash.'
+        : hasStatus(actor, 'seal') || hasStatus(actor, 'stun')
           ? 'Ultimate blocked by Crowd Control.'
           : 'Ultimate Energy not full.',
       actorId: actor.unitId,
@@ -1247,7 +1425,11 @@ export function previewAction(
     };
   }
 
-  // Clone unit AV state for live timeline ghost calculation
+  const pushBoosted = isPush && team.sp >= 1;
+  const pushOutputMult = pushBoosted ? 1.25 : 1.0;
+  const pushHpCost = isPush ? computePushHpCost(actor) : 0;
+  const willTriggerBacklash = isPush && actor.strain === 1;
+
   const simUnits = state.units
     .filter((u) => u.alive)
     .map((u) => ({
@@ -1259,11 +1441,17 @@ export function previewAction(
     beforeOrder.map((u, idx) => [u.unitId, { rank: idx, av: u.currentAV }]),
   );
 
-  // AUD-01 / BAL-01 fix: reset acting unit AV for normal turns (Basic, Skill, Guard),
-  // leaving Ultimate Interrupt caster AV untouched.
   const simActor = simUnits.find((u) => u.unitId === actor.unitId);
   if (actionKind !== 'ultimate' && simActor) {
-    simActor.currentAV = getBaseAV(simActor);
+    if (actionKind === 'guard') {
+      simActor.strain = 0;
+    } else if (isPush) {
+      simActor.strain = 1;
+    }
+    simActor.currentAV = getResetAV(simActor);
+    if (willTriggerBacklash && simActor.faction === 'axiom') {
+      applyAvPushback(simActor, 40);
+    }
   }
 
   if (actionKind === 'guard') {
@@ -1286,6 +1474,7 @@ export function previewAction(
       valid: true,
       actorId: actor.unitId,
       actionKind,
+      willClearStrain: actor.strain === 1,
       spDelta: 1,
       energyGain: 15,
       targets: [
@@ -1297,6 +1486,9 @@ export function previewAction(
           shieldDamage: 0,
           willBreakShield: false,
           willBreakChannel: false,
+          willBreakSeamShell: false,
+          estimatedStaggerDamage: 0,
+          willTriggerStagger: false,
           estimatedHeal: 0,
           estimatedShieldGrant: 0,
           domainRelation: 'neutral',
@@ -1327,6 +1519,14 @@ export function previewAction(
       ? detectCrossPhaseReaction(actor, target, team, actionKind)
       : null;
 
+    const willConsumeMark: TargetActionPreview['willConsumeMark'] =
+      reaction === 'crossphase_fracture'
+        ? { kind: 'rite_sigil', stacksConsumed: 1 }
+        : reaction === 'crossphase_collapse'
+          ? { kind: 'vector_lock', stacksConsumed: 1 }
+          : undefined;
+    const willBreakSeamShell = isEnemy && reaction !== null && hasStatus(target, 'seam_shell');
+
     let bonusDmgPct = 0;
     if (
       skill.bonusDmgIfMarked &&
@@ -1334,7 +1534,7 @@ export function previewAction(
     ) {
       bonusDmgPct += skill.bonusDmgIfMarked;
     }
-    if (reaction === 'resonant_collapse') {
+    if (reaction === 'crossphase_collapse') {
       const surgeMult = team.activeSurges.includes('crossphase_resonance') ? 1.35 : 1;
       bonusDmgPct += 0.25 * surgeMult;
     }
@@ -1348,6 +1548,8 @@ export function previewAction(
     let shieldDamage = 0;
     let willBreakShield = false;
     let domainRelation: DomainRelation = 'neutral';
+    let estimatedStaggerDamage = 0;
+    let willTriggerStagger = false;
 
     if (isEnemy && (atkMult > 0 || (skill.defMultiplier ?? 0) > 0)) {
       const est = computeDamageEstimate({
@@ -1360,6 +1562,8 @@ export function previewAction(
         defIgnore: skill.defIgnore,
         bonusDmgPct,
         bonusCritRate,
+        pushOutputMult,
+        ignoreSeamShell: willBreakSeamShell,
         isAoe,
         shieldShred: skill.shieldShred,
         shatterAllShields: skill.shatterAllShields,
@@ -1371,7 +1575,17 @@ export function previewAction(
       willBreakShield = est.willBreakShield;
       domainRelation = est.domainRelation;
 
-      if (reaction === 'phase_fracture') {
+      estimatedStaggerDamage = getStaggerDamageAmount(actionKind, domainRelation, reaction);
+      if (target.staggerMax > 0 && target.stagger > 0) {
+        const blockedByColossus =
+          target.passiveId === 'colossus_shield_gate' &&
+          target.shield > 0 &&
+          !willBreakShield &&
+          hasStatus(target, 'channeling');
+        willTriggerStagger = !blockedByColossus && estimatedStaggerDamage >= target.stagger;
+      }
+
+      if (reaction === 'crossphase_fracture') {
         const surgeMult = team.activeSurges.includes('crossphase_resonance') ? 1.35 : 1;
         const fracDmg = Math.round(
           Math.min(target.maxHp * 0.12, getEffectiveAtk(actor) * 1.4) * surgeMult,
@@ -1398,11 +1612,22 @@ export function previewAction(
         : 1;
     const estimatedHeal =
       !isEnemy && skill.healCasterMaxHpPct
-        ? Math.round(actor.maxHp * skill.healCasterMaxHpPct)
+        ? Math.round(
+            actor.maxHp *
+              skill.healCasterMaxHpPct *
+              pushOutputMult *
+              getIncomingHealMultiplier(target),
+          )
         : 0;
     const estimatedShieldGrant =
       !isEnemy && skill.shieldCasterMaxHpPct
-        ? Math.round(actor.maxHp * skill.shieldCasterMaxHpPct * crimsonShieldMult)
+        ? Math.round(
+            actor.maxHp *
+              skill.shieldCasterMaxHpPct *
+              pushOutputMult *
+              crimsonShieldMult *
+              getIncomingShieldMultiplier(target),
+          )
         : 0;
 
     const ccChances: TargetActionPreview['ccChances'] = [];
@@ -1428,14 +1653,16 @@ export function previewAction(
       hasStatus(target, 'channeling') &&
       ((hardCcCanLand && canBreakChannelWith(target, 'hard_cc')) ||
         (willBreakShield && canBreakChannelWith(target, 'shield_break')) ||
-        (reaction !== null && canBreakChannelWith(target, 'cross_phase')));
+        (reaction !== null && canBreakChannelWith(target, 'cross_phase')) ||
+        (willTriggerStagger && canBreakChannelWith(target, 'stagger')));
 
     let avShiftPct = 0;
     const simTarget = simUnits.find((u) => u.unitId === target.unitId);
     if (isEnemy) {
-      const push = isPrimary
-        ? (skill.avPushbackPct ?? 0) + (reaction === 'phase_fracture' ? 15 : 0)
-        : (skill.adjacentAvPushbackPct ?? 0);
+      const push =
+        (isPrimary
+          ? (skill.avPushbackPct ?? 0) + (reaction === 'crossphase_fracture' ? 15 : 0)
+          : (skill.adjacentAvPushbackPct ?? 0)) + (willTriggerStagger ? 25 : 0);
       if (push > 0 && simTarget) {
         avShiftPct = -push;
         applyAvPushback(simTarget, push);
@@ -1453,10 +1680,14 @@ export function previewAction(
       shieldDamage,
       willBreakShield,
       willBreakChannel,
+      willBreakSeamShell,
+      estimatedStaggerDamage,
+      willTriggerStagger,
       estimatedHeal,
       estimatedShieldGrant,
       domainRelation,
       triggersReaction: reaction,
+      willConsumeMark,
       ccChances,
       avShiftPct,
     });
@@ -1465,7 +1696,6 @@ export function previewAction(
   for (const t of primary) processTargetPreview(t, true);
   for (const t of adjacent) processTargetPreview(t, false);
 
-  // Self AV advance upgrade preview
   if (actionKind === 'skill' && actor.upgradeModifier.skillSelfAvAdvancePct && simActor) {
     applyAvAdvance(simActor, actor.upgradeModifier.skillSelfAvAdvancePct);
   }
@@ -1485,11 +1715,17 @@ export function previewAction(
     }
   });
 
+  const spDelta =
+    isPush && team.sp === 0 ? 0 : skill.spDelta + (skill.teamSpGain ?? 0);
+
   return {
     valid: true,
     actorId: actor.unitId,
     actionKind,
-    spDelta: skill.spDelta + (skill.teamSpGain ?? 0),
+    push: isPush,
+    pushHpCost,
+    willTriggerBacklash,
+    spDelta,
     energyGain: skill.energyGain,
     targets,
     timelineGhosts,
