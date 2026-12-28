@@ -3,7 +3,7 @@ import { RoundedBoxGeometry } from 'three/examples/jsm/geometries/RoundedBoxGeom
 import { PALETTE } from '../data/palette';
 
 /**
- * Ballistic Blueprint Void (Kaelen Ultimate v2 Domain Shift):
+ * Ballistic Blueprint Void (Kaelen Ultimate v2 Ultimate Scene):
  * Replaces Axiom Yard C1 seamlessly during beats 1.68s -> 3.75s with a high-contrast
  * architectural ink-navy ballistic targeting space (~14 draw calls total!) plus a
  * 36-shard translucent glass-grid Reality Shatter burst on exit (3.75s -> 4.35s).

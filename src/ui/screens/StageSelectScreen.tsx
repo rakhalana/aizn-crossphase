@@ -26,14 +26,16 @@ interface StageSelectScreenProps {
  * Node labels use each stage's canonical name from stages.ts (1 place = 1 name).
  */
 const MAP_NODES: Record<number, { x: number; y: number; bank: 'axiom' | 'rite' | 'seam' }> = {
-  1: { x: 145, y: 150, bank: 'axiom' },
-  2: { x: 255, y: 315, bank: 'axiom' },
-  3: { x: 385, y: 370, bank: 'rite' },
-  4: { x: 350, y: 130, bank: 'axiom' },
-  5: { x: 525, y: 345, bank: 'rite' },
-  6: { x: 560, y: 145, bank: 'seam' },
-  7: { x: 690, y: 245, bank: 'seam' },
-  8: { x: 825, y: 215, bank: 'seam' },
+  1: { x: 105, y: 140, bank: 'axiom' },
+  2: { x: 195, y: 215, bank: 'seam' },
+  3: { x: 275, y: 275, bank: 'seam' },
+  4: { x: 355, y: 145, bank: 'axiom' },
+  5: { x: 435, y: 355, bank: 'rite' },
+  6: { x: 515, y: 135, bank: 'axiom' },
+  7: { x: 595, y: 345, bank: 'rite' },
+  8: { x: 675, y: 155, bank: 'seam' },
+  9: { x: 765, y: 240, bank: 'seam' },
+  10: { x: 865, y: 215, bank: 'seam' },
 };
 
 /**
@@ -67,10 +69,14 @@ export function StageSelectScreen({
     visibleStages.find((s) => s.stageNumber === selectedNumber) ?? visibleStages[0] ?? STAGES[0];
   const selectedClears = saveData.clearedStages[selectedStage.stageNumber] ?? 0;
   const isSelectedUnlocked = selectedStage.stageNumber <= highestUnlocked;
-  const unlockChar =
-    selectedStage.firstClearUnlockId && isHeroReleased(selectedStage.firstClearUnlockId, gate)
-      ? CHARACTERS_BY_ID[selectedStage.firstClearUnlockId]
-      : null;
+  const unlockChars = (
+    selectedStage.firstClearUnlockIds ??
+    (selectedStage.firstClearUnlockId ? [selectedStage.firstClearUnlockId] : [])
+  )
+    .filter((id) => isHeroReleased(id, gate))
+    .map((id) => CHARACTERS_BY_ID[id])
+    .filter(Boolean);
+  const selectedStars = saveData.stageStars[selectedStage.stageNumber] ?? 0;
   const waveCount = selectedStage.waves.length;
 
   return (
@@ -242,7 +248,7 @@ export function StageSelectScreen({
               const cleared = (saveData.clearedStages[stage.stageNumber] ?? 0) > 0;
               const unlocked = stage.stageNumber <= highestUnlocked;
               const isSelected = stage.stageNumber === selectedStage.stageNumber;
-              const isBoss = stage.stageNumber === 3 || stage.stageNumber === 6 || stage.stageNumber === 8;
+              const isBoss = stage.stageNumber === 5 || stage.stageNumber === 8 || stage.stageNumber === 10;
 
               const fill = !unlocked
                 ? '#7E868E'
@@ -331,7 +337,11 @@ export function StageSelectScreen({
                   color: selectedClears > 0 ? PALETTE.semantic.success : PALETTE.axiom.slateMid,
                 }}
               >
-                {selectedClears > 0 ? 'Cleared' : isSelectedUnlocked ? 'Available' : 'Locked'}
+                {selectedClears > 0
+                  ? `Cleared ${'★'.repeat(selectedStars)}${'☆'.repeat(Math.max(0, 3 - selectedStars))}`
+                  : isSelectedUnlocked
+                    ? 'Available'
+                    : 'Locked'}
               </span>
             </div>
 
@@ -355,13 +365,13 @@ export function StageSelectScreen({
                 </span>
               </div>
 
-              {selectedStage.stageNumber === 3 ||
-              selectedStage.stageNumber === 6 ||
-              selectedStage.stageNumber === 8 ? (
+              {selectedStage.stageNumber === 5 ||
+              selectedStage.stageNumber === 8 ||
+              selectedStage.stageNumber === 10 ? (
                 <div className="flex items-center justify-between" style={{ fontSize: '15px' }}>
                   <span style={{ color: PALETTE.axiom.slateMid }}>Threat Class</span>
                   <span className="font-semibold" style={{ color: PALETTE.rite.oxblood }}>
-                    {selectedStage.stageNumber === 8 ? 'Final Boss' : 'Boss Encounter'}
+                    {selectedStage.stageNumber === 10 ? 'Final Boss' : 'Boss Encounter'}
                   </span>
                 </div>
               ) : null}
@@ -369,8 +379,8 @@ export function StageSelectScreen({
               <div className="flex items-center justify-between" style={{ fontSize: '15px' }}>
                 <span style={{ color: PALETTE.axiom.slateMid }}>Reward</span>
                 <span className="font-semibold">
-                  {selectedClears === 0 && unlockChar
-                    ? `Recruit ${getShortName(unlockChar.id, unlockChar.name)} + ${selectedStage.firstClearShards} Shards`
+                  {selectedClears === 0 && unlockChars.length > 0
+                    ? `Recruit ${unlockChars.map((c) => getShortName(c.id, c.name)).join(' & ')} + ${selectedStage.firstClearShards} Shards`
                     : `${selectedClears === 0 ? selectedStage.firstClearShards : selectedStage.repeatClearShards} Shards`}
                 </span>
               </div>
@@ -384,13 +394,17 @@ export function StageSelectScreen({
                 borderTop: `1px solid ${PALETTE.axiom.hairline}`,
               }}
             >
-              {selectedStage.stageNumber === 3
-                ? 'Malakor channels a squad-wide seal. Hold Hard CC ready to break his cast.'
-                : selectedStage.stageNumber === 6
-                  ? 'Siege Colossus raises an armored barrier while charging. Bring a shield breaker.'
-                  : selectedStage.stageNumber === 8
-                    ? 'Destroy flanking Relays to drop the Archon ward and trigger Cross-Phase breaks.'
-                    : 'Prepare your four-person squad and select builds at the Safehouse before deploying.'}
+              {selectedStage.stageNumber === 2
+                ? 'Bertahan 5 giliran melindungi evakuasi feri Kanal Cinder. Waspadai Effigy Husk ber-Cangkang Celah di giliran ke-3.'
+                : selectedStage.stageNumber === 3
+                  ? 'Gabungkan Vector Lock dan Rite Sigil untuk memicu Crossphase dan memecahkan Cangkang Celah.'
+                  : selectedStage.stageNumber === 5
+                    ? 'Malakor mengisi segel tim. Simpan Hard CC atau kuras Stagger Gauge untuk mematahkan cast-nya.'
+                    : selectedStage.stageNumber === 8
+                      ? 'Siege Colossus mengangkat perisai saat mengisi serangan. Bawa pemecah perisai.'
+                      : selectedStage.stageNumber === 10
+                        ? 'Hancurkan kedua Relay di sisi kiri-kanan lalu picu Crossphase untuk mematahkan Archon.'
+                        : 'Siapkan regu campuran Axiom dan Rite di Safehouse sebelum bertempur.'}
             </p>
           </div>
 

@@ -31,7 +31,7 @@ export function DomainIcon({
       </svg>
     );
   }
-  if (domain === 'phase') {
+  if (domain === 'flux') {
     // Split horizon shear diamond
     return (
       <svg width={size} height={size} viewBox="0 0 24 24" fill="none" className={className} aria-hidden="true">

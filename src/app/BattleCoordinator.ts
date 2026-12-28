@@ -157,7 +157,8 @@ export class BattleCoordinator {
   private state: BattleState;
   private scene: ArenaScene | null = null;
   private readonly listeners: CoordinatorListeners;
-  private speedMultiplier: 1 | 2 = 1;
+  private speedMultiplier: 1 | 2 | 3 = 1;
+  private autoBattle = false;
   private animating = false;
   private pausedForCutscene = false;
   private midBattleBarkShown = false;
@@ -203,9 +204,16 @@ export class BattleCoordinator {
     return this.animating;
   }
 
-  public setSpeedMultiplier(mult: 1 | 2): void {
+  public setSpeedMultiplier(mult: 1 | 2 | 3): void {
     this.speedMultiplier = mult;
     this.scene?.setSpeedMultiplier(mult);
+  }
+
+  public setAutoBattle(enabled: boolean): void {
+    this.autoBattle = enabled;
+    if (enabled && !this.animating && !this.disposed && !this.pausedForCutscene) {
+      void this.maybeRunAiTurn();
+    }
   }
 
   public async submitCommand(command: BattleCommand): Promise<void> {
@@ -242,14 +250,16 @@ export class BattleCoordinator {
     if (this.state.phase !== 'awaiting_action') return;
 
     const active = this.state.units.find((u) => u.unitId === this.state.activeUnitId);
-    if (!active || active.team !== 'teamB') return;
+    const shouldAutoTeamA = this.autoBattle && active?.team === 'teamA';
+    if (!active || (active.team !== 'teamB' && !shouldAutoTeamA)) return;
 
     this.aiLoopScheduled = true;
     try {
-      await this.wait(360);
+      await this.wait(shouldAutoTeamA ? 240 : 360);
       if (this.disposed || this.pausedForCutscene || this.state.phase !== 'awaiting_action') return;
 
-      const ultCmd = chooseAiUltimateInterrupt(this.state, 'teamB');
+      const aiTeam = shouldAutoTeamA ? 'teamA' : 'teamB';
+      const ultCmd = chooseAiUltimateInterrupt(this.state, aiTeam);
       if (ultCmd) {
         this.aiLoopScheduled = false;
         await this.submitCommand(ultCmd);
@@ -257,7 +267,7 @@ export class BattleCoordinator {
       }
 
       const activeNow = this.state.units.find((u) => u.unitId === this.state.activeUnitId);
-      if (!activeNow || activeNow.team !== 'teamB' || !activeNow.alive) return;
+      if (!activeNow || activeNow.team !== aiTeam || !activeNow.alive) return;
 
       const aiCmd = chooseAiTurnCommand(this.state);
       this.aiLoopScheduled = false;
@@ -607,7 +617,7 @@ export class BattleCoordinator {
             }
             scene.triggerCrossphaseFloorBridge();
             const title =
-              ev.reaction === 'phase_fracture'
+              ev.reaction === 'crossphase_fracture'
                 ? 'CROSSPHASE: FRACTURE!'
                 : 'CROSSPHASE: COLLAPSE!';
             this.emitCallout(ev.targetId, title, 'reaction', 0, -18);
@@ -714,16 +724,67 @@ export class BattleCoordinator {
           break;
         }
 
+        case 'PUSH_ACTIVATED': {
+          const u = findUnit(ev.unitId);
+          const hasBacklash = ev.backlash !== null;
+          soundEngine.playStatus(hasBacklash);
+          this.emitCallout(
+            ev.unitId,
+            hasBacklash ? 'HANTAMAN BALIK!' : 'PAKSA!',
+            hasBacklash ? 'true' : 'status',
+            0,
+            -14,
+          );
+          this.listeners.onLogEntry?.(
+            hasBacklash
+              ? `[HANTAMAN BALIK] ${u?.name ?? 'Unit'} memaksa di Beban 1 (-${ev.hpCost} HP)!`
+              : `[PAKSA] ${u?.name ?? 'Unit'} memaksa Skill (-${ev.hpCost} HP, Beban 1).`,
+          );
+          break;
+        }
+
+        case 'STRAIN_CLEARED': {
+          const u = findUnit(ev.unitId);
+          this.emitCallout(ev.unitId, 'BEBAN HILANG', 'shield', 0, -14);
+          this.listeners.onLogEntry?.(`${u?.name ?? 'Unit'} menghapus Beban lewat Guard.`);
+          break;
+        }
+
+        case 'SEAM_SHELL_BROKEN': {
+          const u = findUnit(ev.targetId);
+          this.emitCallout(ev.targetId, 'CANGKANG PECAH!', 'reaction', 0, -28);
+          this.listeners.onLogEntry?.(
+            `[CANGKANG CELAH] Pelindung anomali ${u?.name ?? 'Musuh'} pecah permanen!`,
+          );
+          break;
+        }
+
+        case 'STAGGERED': {
+          const u = findUnit(ev.targetId);
+          this.emitCallout(ev.targetId, 'STAGGERED!', 'reaction', 0, -22);
+          this.listeners.onLogEntry?.(
+            `[STAGGER] ${u?.name ?? 'Unit'} goyah (-25% AV, -20% DEF)!`,
+          );
+          break;
+        }
+
+        case 'REINFORCEMENT_SPAWNED': {
+          this.listeners.onLogEntry?.(
+            `[BALA BANTUAN] ${ev.unitIds.length} musuh baru memasuki arena!`,
+          );
+          break;
+        }
+
         case 'CHANNEL_BROKEN': {
           const u = findUnit(ev.unitId);
           this.listeners.onImpactFrame?.();
-          soundEngine.playReaction('phase_fracture');
+          soundEngine.playReaction('crossphase_fracture');
           scene?.triggerHitstop(74);
           scene?.cameraRig.addShake(0.26, 0.28);
           if (scene && u) {
             const st = scene.getUnit(u.unitId);
             if (st) {
-              scene.vfx.spawnReactionBurst(st.getCenterWorldPosition(), 'phase_fracture');
+              scene.vfx.spawnReactionBurst(st.getCenterWorldPosition(), 'crossphase_fracture');
             }
           }
           this.emitCallout(ev.unitId, 'CHANNEL BROKEN!', 'reaction', 0, -16);

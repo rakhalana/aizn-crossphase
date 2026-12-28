@@ -23,7 +23,7 @@ export function ActionBar({
   orderedUnits,
   activeUnitId,
   timelineGhosts,
-  showCombatNumbers = false,
+  showCombatNumbers = true,
   onInspectUnit,
 }: ActionBarProps) {
   useAvatarSync();

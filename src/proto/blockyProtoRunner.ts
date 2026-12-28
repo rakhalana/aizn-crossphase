@@ -75,7 +75,7 @@ function createEmptyOverlay(): UltimateOverlayState {
  * - Blocky Kaelen v2 (<= 10 DC) with sculpted curved textured hair + articulated charging lever & folding barrel wings
  * - Brisk "Rail Trajectory" Skill (2.10s grounded in Axiom Yard C1)
  * - HSR-grade "Zero-Point Railgun" Ultimate (4.80s): 2D Blocky Splash Cut-In -> Macro Lever Rack ->
- *   Textured Hair & Eye Lock -> Ballistic Blueprint Void Domain Shift + Drop-Knee Braced Lunge ->
+ *   Textured Hair & Eye Lock -> Ballistic Blueprint Void Ultimate Scene + Drop-Knee Braced Lunge ->
  *   5-frame Hit-Stop & 2-frame Anime Impact Frame -> Reality Shatter Back to Axiom Yard -> Barrel-Height Steam Settle!
  * - Supports 1x / 2x speed, instant Esc skip, Reduced FX mode, and deterministic scrubbing.
  */
@@ -226,7 +226,7 @@ export function createBlockyProtoRunner(
   };
   rebuildComposer();
 
-  // Worlds: Axiom Yard C1 (grounded) + Ballistic Blueprint Void (Ultimate Domain Shift)
+  // Worlds: Axiom Yard C1 (grounded) + Ballistic Blueprint Void (Ultimate Scene)
   const env = buildAxiomYardLookdev(renderer, quality);
   scene.add(env.group);
 
@@ -613,7 +613,7 @@ export function createBlockyProtoRunner(
 
     const splashActive = t < ULTIMATE_TIMING.splashEnd;
 
-    // Domain Shift swaps invisibly at exact apex (3.05s) of full-opacity Iris Wipe, exits at 5.80s flash bridge!
+    // Ultimate Scene swaps invisibly at exact apex (3.05s) of full-opacity Iris Wipe, exits at 5.80s flash bridge!
     const domainOn = !splashActive && t >= ULTIMATE_TIMING.domainEnter && t < ULTIMATE_TIMING.domainShatter;
     setDomainVisibility(domainOn);
 
@@ -710,7 +710,7 @@ export function createBlockyProtoRunner(
       // Beat 3 & 4a (3.05 - 4.72s): Continuous Orbit around Grounded Drop-Knee Lunge -> Corridor OTS Lock!
       beatLabel =
         t < ULTIMATE_TIMING.aimCorridor
-          ? '3.05s Domain Shift: Drop-Knee Lunge'
+          ? '3.05s Ultimate Scene: Drop-Knee Lunge'
           : t < ULTIMATE_TIMING.fire
             ? '4.00s Continuous Arc to Corridor OTS'
             : '4.55s Impact Frame + Mega Rail Beam';

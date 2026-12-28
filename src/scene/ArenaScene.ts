@@ -140,7 +140,7 @@ export class ArenaScene {
   private rafId = 0;
   private lastTimestamp = 0;
   private elapsed = 0;
-  private speedMultiplier: 1 | 2 = 1;
+  private speedMultiplier: 1 | 2 | 3 = 1;
   private quality: QualityPreset;
   private hitstopTimer = 0;
   private dimTarget = 1;
@@ -465,7 +465,7 @@ export class ArenaScene {
     this.backdrop.triggerSeamBridge();
   }
 
-  public setSpeedMultiplier(mult: 1 | 2): void {
+  public setSpeedMultiplier(mult: 1 | 2 | 3): void {
     this.speedMultiplier = mult;
   }
 

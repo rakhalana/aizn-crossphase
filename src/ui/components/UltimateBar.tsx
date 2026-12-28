@@ -29,7 +29,7 @@ export function UltimateBar({
   activeUnitId,
   queuedUltimates,
   disabled,
-  showCombatNumbers = false,
+  showCombatNumbers = true,
   onTriggerUltimate,
   onInspectUnit,
 }: UltimateBarProps) {
@@ -43,7 +43,9 @@ export function UltimateBar({
 
         const isAxiom = unit.faction === 'axiom';
         const isActive = unit.unitId === activeUnitId;
-        const isSealed = unit.statuses.some((s) => s.kind === 'seal' || s.kind === 'stun');
+        const isSealed = unit.statuses.some(
+          (s) => s.kind === 'seal' || s.kind === 'stun' || s.kind === 'backlash_lock',
+        );
         const isQueued = queuedUltimates.includes(unit.unitId);
         const ultReady = unit.alive && unit.energy >= 100 && !isSealed && !isQueued;
 
@@ -109,6 +111,20 @@ export function UltimateBar({
                       : 'drop-shadow(0 4px 8px rgba(10, 9, 18, 0.72))',
                   }}
                 />
+                {unit.strain === 1 && (
+                  <span
+                    className="absolute -top-1.5 right-0 px-1 py-0.5 font-bold uppercase leading-none"
+                    style={{
+                      fontSize: '10px',
+                      backgroundColor: PALETTE.semantic.channelWarn,
+                      color: PALETTE.crossphase.white,
+                      borderRadius: '2px',
+                    }}
+                    title="Beban 1: Gunakan Guard untuk menghapus"
+                  >
+                    BBN
+                  </span>
+                )}
               </div>
 
               {/* Thin Frameless HP + Shield Track */}

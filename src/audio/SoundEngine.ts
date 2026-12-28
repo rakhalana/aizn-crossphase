@@ -372,9 +372,9 @@ export class SoundEngine {
     }
   }
 
-  public playReaction(reaction: 'phase_fracture' | 'resonant_collapse'): void {
+  public playReaction(reaction: 'crossphase_fracture' | 'crossphase_collapse'): void {
     this.tone({ type: 'sine', startFreq: 105, endFreq: 38, duration: 0.28, gain: 0.34 });
-    if (reaction === 'phase_fracture') {
+    if (reaction === 'crossphase_fracture') {
       this.tone({ type: 'triangle', startFreq: 1720, endFreq: 480, duration: 0.28, gain: 0.24 });
       this.noiseBurst(0.22, 0.24, 2800, 0.02);
     } else {

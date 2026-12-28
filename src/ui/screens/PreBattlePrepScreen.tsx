@@ -84,6 +84,9 @@ function buildSafehouseUnits(ids: string[]): UnitState[] {
       energy: 0,
       currentAV: 100,
       alive: true,
+      strain: 0,
+      stagger: 0,
+      staggerMax: 0,
       statuses: [],
       upgradeModifier: {},
     };
@@ -133,10 +136,12 @@ export function PreBattlePrepScreen({
     name: `Team ${activePresetIndex + 1}`,
     squadIds: unlockedChars.slice(0, 4).map((c) => c.id),
   };
-  const squadIds = useMemo(
-    () => filterReleasedSquad(activePreset.squadIds, gate),
-    [activePreset.squadIds, gate],
-  );
+  const squadIds = useMemo(() => {
+    if (stage.fixedSquadIds) {
+      return filterReleasedSquad(stage.fixedSquadIds, gate, stage.fixedSquadIds.length);
+    }
+    return filterReleasedSquad(activePreset.squadIds, gate);
+  }, [stage.fixedSquadIds, activePreset.squadIds, gate]);
 
   // Field Modules always start reset for each level/stage
   const [allocations, setAllocations] = useState<Record<string, CharacterPreBattleAllocation>>({});

@@ -51,6 +51,9 @@ function createUnitState(
     energy: 100,
     currentAV: 0,
     alive: true,
+    strain: 0,
+    stagger: 0,
+    staggerMax: 0,
     statuses: [],
     upgradeModifier: {},
   };

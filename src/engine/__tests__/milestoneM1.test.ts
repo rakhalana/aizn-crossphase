@@ -24,14 +24,14 @@ describe('Milestone M1 - Enemy Roster, Channeling, Passives & Audit Fixes', () =
     // Authored Stage 1 spawns dedicated enemies, never playable character IDs
     const s1 = generateStageWaveRosters(1, 42);
     expect(s1.waves).toHaveLength(1);
-    expect(s1.waves[0]).toEqual(['enemy_rail_hound', 'enemy_rail_hound', 'enemy_choir_stigmatist']);
+    expect(s1.waves[0]).toEqual(['enemy_rail_hound', 'enemy_rail_hound']);
 
-    // Stage 8 Wave 2 spawns Archon flanked by Axiom Node & Rite Reliquary
-    const s8 = generateStageWaveRosters(8, 42);
-    expect(s8.waves[1]).toContain('boss_archon_meridian');
-    expect(s8.waves[1]).toContain('relay_axiom_node');
-    expect(s8.waves[1]).toContain('relay_rite_reliquary');
-    expect(STAGES).toHaveLength(8);
+    // Stage 10 Wave 2 spawns Archon flanked by Axiom Node & Rite Reliquary
+    const s10 = generateStageWaveRosters(10, 42);
+    expect(s10.waves[1]).toContain('boss_archon_meridian');
+    expect(s10.waves[1]).toContain('relay_axiom_node');
+    expect(s10.waves[1]).toContain('relay_rite_reliquary');
+    expect(STAGES).toHaveLength(10);
   });
 
   it('AUD-01: resets acting unit AV during normal-turn previewAction so timeline ghost ranks are accurate', () => {
@@ -249,11 +249,11 @@ describe('Milestone M1 - Enemy Roster, Channeling, Passives & Audit Fixes', () =
 
     expect(
       phaseShiftRes.events.some(
-        (e) => e.type === 'BOSS_PHASE_SHIFT' && e.unitId === archon.unitId && e.newDomain === 'phase',
+        (e) => e.type === 'BOSS_PHASE_SHIFT' && e.unitId === archon.unitId && e.newDomain === 'flux',
       ),
     ).toBe(true);
     const archonP2 = phaseShiftRes.nextState.units.find((u) => u.unitId === archon.unitId)!;
-    expect(archonP2.domain).toBe('phase');
+    expect(archonP2.domain).toBe('flux');
     expect(archonP2.bossPhase).toBe(2);
     expect(hasStatus(archonP2, 'channeling')).toBe(true);
 
@@ -340,7 +340,7 @@ describe('Milestone M1 - Enemy Roster, Channeling, Passives & Audit Fixes', () =
     expect(danteAfter.energy).toBe(danteEnergyBefore + 8);
   });
 
-  it('AUD-04: disables Mid-Battle Surge on Stage 1 and triggers cleanly at 75 meter on Stage 2', () => {
+  it('AUD-04: disables Mid-Battle Surge on Stage 1 and triggers cleanly at 75 meter on Stage 4', () => {
     const s1Waves = generateStageWaveRosters(1, 55).waves;
     const s1 = createBattleState({
       mode: 'vs_ai',
@@ -355,20 +355,20 @@ describe('Milestone M1 - Enemy Roster, Channeling, Passives & Audit Fixes', () =
     const afterS1 = dispatchCommand(s1, { type: 'GUARD', actorId: act1.unitId }).nextState;
     expect(afterS1.phase).not.toBe('awaiting_surge_pick');
 
-    const s2Waves = generateStageWaveRosters(2, 56).waves;
-    const s2 = createBattleState({
+    const s4Waves = generateStageWaveRosters(4, 56).waves;
+    const s4 = createBattleState({
       mode: 'vs_ai',
       seed: 56,
-      stageNumber: 2,
+      stageNumber: 4,
       teamACharacterIds: ['kaelen', 'sera', 'lyra', 'dante'],
-      teamBCharacterIds: s2Waves[0],
-      teamBWaveCharacterIds: s2Waves,
+      teamBCharacterIds: s4Waves[0],
+      teamBWaveCharacterIds: s4Waves,
     }).state;
-    s2.surgeMeter = 75;
-    const act2 = s2.units.find((u) => u.unitId === s2.activeUnitId)!;
-    const afterS2 = dispatchCommand(s2, { type: 'GUARD', actorId: act2.unitId }).nextState;
-    expect(afterS2.phase).toBe('awaiting_surge_pick');
-    expect(afterS2.offeredSurges).toHaveLength(3);
+    s4.surgeMeter = 75;
+    const act4 = s4.units.find((u) => u.unitId === s4.activeUnitId)!;
+    const afterS4 = dispatchCommand(s4, { type: 'GUARD', actorId: act4.unitId }).nextState;
+    expect(afterS4.phase).toBe('awaiting_surge_pick');
+    expect(afterS4.offeredSurges).toHaveLength(3);
   });
 
   it('TASK-102: releases unbroken Channeling payload automatically on Boss next turn start', () => {

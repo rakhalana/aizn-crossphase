@@ -41,6 +41,9 @@ function makePreviewUnitState(characterId: string): UnitState {
     energy: 0,
     currentAV: 100,
     alive: true,
+    strain: 0,
+    stagger: 0,
+    staggerMax: 0,
     statuses: [],
     upgradeModifier: {},
   };

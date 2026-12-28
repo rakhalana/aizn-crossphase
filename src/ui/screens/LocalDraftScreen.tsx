@@ -120,14 +120,14 @@ export function LocalDraftScreen({
           </button>
           <div>
             <h1 className="font-display" style={{ fontSize: 'clamp(18px, 2.3vh, 24px)' }}>
-              Local 4v4 Draft
+              Simulasi Jangkar Silang (4v4 Draft)
             </h1>
             <p style={{ fontSize: '14px', color: PALETTE.crossphase.seam }}>
               {draft.phase === 'ready'
-                ? 'Both squads locked. Tap two slots on the same side to swap formation, then launch.'
+                ? 'Kedua regu terkunci (wajib minimal 1 Axiom & 1 Rite). Ketuk dua slot untuk menukar formasi.'
                 : currentStep
                   ? `${currentStep.team === 'teamA' ? 'Player 1' : 'Player 2'}: ${
-                      currentStep.action === 'ban' ? 'Ban 1 Character' : 'Pick 1 Character'
+                      currentStep.action === 'ban' ? 'Ban 1 Karakter' : 'Pilih 1 Karakter (wajib campur Axiom & Rite)'
                     }`
                   : 'Drafting'}
             </p>

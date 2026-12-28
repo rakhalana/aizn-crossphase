@@ -14,6 +14,8 @@ import type {
   TeamId,
 } from './engine/types';
 import {
+  type BattleResultSummary,
+  buildHeroLevelsMap,
   createDefaultSaveData,
   type GameSettings,
   loadSaveData,
@@ -22,7 +24,6 @@ import {
   type SaveData,
   saveStageAllocationPreset,
   setActiveSquadPreset,
-  unlockCharacterWithShards,
   updateSquadPreset,
 } from './storage/saveStore';
 import { LandscapeGuard } from './ui/components/LandscapeGuard';
@@ -92,7 +93,7 @@ export default function App() {
   useEffect(() => {
     if (route === 'battle' && activeBattleSetup) {
       const stg = activeBattleSetup.stageNumber;
-      const isBossStage = stg === 3 || stg === 6 || stg === 8;
+      const isBossStage = stg === 5 || stg === 8 || stg === 10;
       soundEngine.setMusicTheme(isBossStage ? 'boss' : 'combat');
       return;
     }
@@ -125,8 +126,8 @@ export default function App() {
     setSaveData(fresh);
   };
 
-  const handleUnlockWithShards = (characterId: string) => {
-    setSaveData((prev) => unlockCharacterWithShards(prev, characterId).nextSave);
+  const handleImportSave = (imported: SaveData) => {
+    setSaveData(imported);
   };
 
   const handleSelectSquadPreset = (presetIndex: number) => {
@@ -164,11 +165,15 @@ export default function App() {
   ) => {
     if (!prepSession || !isStageReleased(prepSession.stageNumber, contentGate)) return;
     const stage = getStageByNumber(prepSession.stageNumber);
-    const activeSquadIds = filterReleasedSquad(squadIds, contentGate);
+    const activeSquadIds = stage.fixedSquadIds
+      ? filterReleasedSquad(stage.fixedSquadIds, contentGate, stage.fixedSquadIds.length)
+      : filterReleasedSquad(squadIds, contentGate);
 
-    setSaveData((prev) =>
-      saveStageAllocationPreset(prev, prepSession.stageNumber, activeSquadIds, allocations),
-    );
+    if (!stage.fixedSquadIds) {
+      setSaveData((prev) =>
+        saveStageAllocationPreset(prev, prepSession.stageNumber, activeSquadIds, allocations),
+      );
+    }
 
     setRewardSummary(null);
     setActiveBattleSetup({
@@ -180,6 +185,14 @@ export default function App() {
       teamBWaveCharacterIds: prepSession.enemyWaves,
       teamBStatScale: stage.waves[0]?.statScale ?? 1,
       teamAAllocations: allocations,
+      teamAHeroLevels: buildHeroLevelsMap(saveData, activeSquadIds),
+      surviveTurns: stage.surviveTurns,
+      turnReinforcements: stage.turnReinforcements,
+      enemyInitialSeamShellSlots: Object.fromEntries(
+        stage.waves
+          .map((w, idx) => [idx, w.seamShellSlots ?? []] as const)
+          .filter(([, slots]) => slots.length > 0),
+      ),
     });
     navigateRoute('battle');
   };
@@ -212,18 +225,31 @@ export default function App() {
     navigateRoute('battle');
   };
 
-  const handleBattleFinished = (winner: TeamId) => {
+  const handleBattleFinished = (
+    winner: TeamId,
+    _turnCount: number,
+    summary?: BattleResultSummary,
+  ) => {
     if (!activeBattleSetup?.stageNumber) return;
     if (winner !== 'teamA') return;
 
     const stageNumber = activeBattleSetup.stageNumber;
-    const result = recordStageVictory(saveData, stageNumber, contentGate);
+    const result = recordStageVictory(
+      saveData,
+      stageNumber,
+      contentGate,
+      summary,
+      activeBattleSetup.teamACharacterIds,
+    );
     setSaveData(result.nextSave);
     setRewardSummary({
       stageNumber,
       shardsEarned: result.shardsEarned,
+      xpEarned: result.xpEarned,
+      starsEarned: result.starsEarned,
       firstClear: result.firstClear,
       newlyUnlockedCharacterId: result.newlyUnlockedCharacterId,
+      newlyUnlockedCharacterIds: result.newlyUnlockedCharacterIds,
       hasNextStage: isStageReleased(stageNumber + 1, contentGate),
       earnedEmblem: result.earnedEmblem,
     });
@@ -247,7 +273,6 @@ export default function App() {
       <CodexScreen
         saveData={saveData}
         contentGate={contentGate}
-        onUnlockWithShards={handleUnlockWithShards}
         onBack={() => navigateRoute(codexReturnRoute)}
       />
     );
@@ -337,8 +362,10 @@ export default function App() {
       <LandscapeGuard />
       {showSettings && (
         <SettingsModal
+          saveData={saveData}
           settings={saveData.settings}
           onUpdateSettings={handleUpdateSettings}
+          onImportSave={handleImportSave}
           onResetSave={handleResetSave}
           onClose={() => setShowSettings(false)}
         />

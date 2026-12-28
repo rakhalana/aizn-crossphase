@@ -21,7 +21,6 @@ import { ShardIcon } from '../icons/GameIcons';
 interface CodexScreenProps {
   saveData: SaveData;
   contentGate?: ContentGateConfig;
-  onUnlockWithShards: (characterId: string) => void;
   onBack: () => void;
 }
 
@@ -36,7 +35,6 @@ const STAT_MAX = { hp: 1400, atk: 340, def: 300, spd: 130 };
 export function CodexScreen({
   saveData,
   contentGate,
-  onUnlockWithShards,
   onBack,
 }: CodexScreenProps) {
   useAvatarSync();
@@ -68,10 +66,9 @@ export function CodexScreen({
 
   const isAxiom = selected.faction === 'axiom';
   const isUnlocked = saveData.unlockedCharacterIds.includes(selected.id);
+  const heroProg = saveData.heroProgress[selected.id];
   const upgradeTree = CHARACTER_UPGRADE_TREES[selected.id];
   const dossier = CHARACTER_DOSSIERS[selected.id];
-  const shardCost = selected.unlockShardCost ?? 0;
-  const canAfford = !isUnlocked && shardCost > 0 && saveData.shards >= shardCost;
 
   return (
     <div
@@ -211,7 +208,9 @@ export function CodexScreen({
                       color: active ? PALETTE.axiom.slateMid : PALETTE.crossphase.seam,
                     }}
                   >
-                    {unlocked ? char.role : `Locked (${char.unlockShardCost ?? 0})`}
+                    {unlocked
+                      ? `${char.role} - Lv.${saveData.heroProgress[char.id]?.level ?? 1}`
+                      : `Stage ${char.unlockStage ?? 1}`}
                   </div>
                 </div>
               </button>
@@ -255,25 +254,30 @@ export function CodexScreen({
                   </div>
                 </div>
 
-                {!isUnlocked && gate.allowShardHeroUnlock && (
-                  <button
-                    type="button"
-                    disabled={!canAfford}
-                    onClick={() => {
-                      soundEngine.playSeamWipe();
-                      onUnlockWithShards(selected.id);
-                    }}
-                    className="tap-target inline-flex items-center gap-2 px-4 py-2.5 font-semibold"
+                {isUnlocked && heroProg ? (
+                  <div
+                    className="px-3 py-1.5 font-mono-num font-semibold"
                     style={{
                       fontSize: '14px',
-                      backgroundColor: canAfford ? PALETTE.rite.oxblood : PALETTE.axiom.porcelainMuted,
-                      color: canAfford ? PALETTE.crossphase.white : PALETTE.axiom.slateMid,
+                      backgroundColor: isAxiom ? PALETTE.axiom.porcelainMuted : PALETTE.rite.inkDeep,
+                      color: isAxiom ? PALETTE.axiom.graphite : PALETTE.crossphase.white,
                       borderRadius: '4px',
                     }}
                   >
-                    <ShardIcon size={16} color={canAfford ? PALETTE.rite.bronzeLight : PALETTE.axiom.slateMid} />
-                    <span>Unlock ({shardCost} Shards)</span>
-                  </button>
+                    Lv.{heroProg.level}/{heroProg.levelCap}
+                  </div>
+                ) : (
+                  <div
+                    className="px-3 py-1.5 font-semibold"
+                    style={{
+                      fontSize: '14px',
+                      backgroundColor: PALETTE.axiom.porcelainMuted,
+                      color: PALETTE.axiom.slateMid,
+                      borderRadius: '4px',
+                    }}
+                  >
+                    Terbuka via Cerita (Stage {selected.unlockStage ?? 1})
+                  </div>
                 )}
               </div>
 

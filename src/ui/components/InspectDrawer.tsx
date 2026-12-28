@@ -31,7 +31,7 @@ const RESONANCE_PLAIN: Record<TeamResonanceKind, string> = {
 export function InspectDrawer({
   unit,
   teamResonance,
-  showCombatNumbers = false,
+  showCombatNumbers = true,
   contentGate,
   onClose,
 }: InspectDrawerProps) {
@@ -154,6 +154,26 @@ export function InspectDrawer({
               }}
             />
           </div>
+
+          {unit.strain === 1 && (
+            <div
+              className="mt-2 inline-block px-2 py-0.5 font-semibold uppercase"
+              style={{
+                fontSize: '13px',
+                backgroundColor: PALETTE.semantic.channelWarn,
+                color: PALETTE.crossphase.white,
+                borderRadius: '3px',
+              }}
+            >
+              Beban 1 ({isAxiom ? 'AV +10%' : 'Heal diterima -20%'} - Hapus dengan Guard)
+            </div>
+          )}
+
+          {unit.staggerMax > 0 && (
+            <div className="mt-2 font-mono-num" style={{ fontSize: '13px' }}>
+              Stagger: {unit.stagger} / {unit.staggerMax}
+            </div>
+          )}
 
           {unit.statuses.length > 0 && (
             <div className="mt-3 flex flex-wrap gap-1.5">

@@ -77,6 +77,8 @@ const STATUS_LABELS: Record<ActiveStatus['kind'], string> = {
   cc_immunity: 'Steady',
   channeling: 'Charging',
   staggered: 'Staggered',
+  backlash_lock: 'Hantaman Balik',
+  seam_shell: 'Cangkang Celah',
 };
 
 export function StatusPill({
@@ -91,7 +93,9 @@ export function StatusPill({
     status.kind === 'seal' ||
     status.kind === 'hex_burn' ||
     status.kind === 'channeling' ||
-    status.kind === 'staggered';
+    status.kind === 'staggered' ||
+    status.kind === 'backlash_lock';
+  const isSeamShell = status.kind === 'seam_shell';
   const isAxiomMark = status.kind === 'vector_lock';
   const isRiteMark = status.kind === 'rite_sigil';
 
@@ -99,17 +103,21 @@ export function StatusPill({
     ? PALETTE.domains.kineticTint
     : isRiteMark
       ? PALETTE.rite.oxblood
-      : isDanger
-        ? PALETTE.semantic.channelWarn
-        : PALETTE.rite.plumSurface;
+      : isSeamShell
+        ? PALETTE.crossphase.seamDeep
+        : isDanger
+          ? PALETTE.semantic.channelWarn
+          : PALETTE.rite.plumSurface;
   const fg = isAxiomMark ? PALETTE.axiom.teal : PALETTE.crossphase.white;
   const border = isAxiomMark
     ? PALETTE.axiom.teal
     : isRiteMark
       ? PALETTE.rite.bronzeLight
-      : isDanger
-        ? PALETTE.rite.bronzeLight
-        : 'rgba(207, 198, 240, 0.36)';
+      : isSeamShell
+        ? PALETTE.crossphase.seam
+        : isDanger
+          ? PALETTE.rite.bronzeLight
+          : 'rgba(207, 198, 240, 0.36)';
 
   return (
     <span

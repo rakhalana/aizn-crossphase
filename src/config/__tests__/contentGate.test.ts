@@ -15,8 +15,8 @@ import {
   resolveContentGate,
 } from '../contentGate';
 
-describe('Content Gate & Phase 0 Terminology Contract', () => {
-  it('defaults to the 4 starter heroes and Stage 1 while hiding unreleased modes', () => {
+describe('Content Gate & Terminology Contract', () => {
+  it('defaults to the 4 Arc 1 Vertical Slice heroes and Stages 1-3 while hiding unreleased modes', () => {
     const gate = resolveContentGate({ isDev: false, search: '' });
 
     expect(gate.unlockAll).toBe(false);
@@ -34,12 +34,13 @@ describe('Content Gate & Phase 0 Terminology Contract', () => {
       'lyra',
       'dante',
     ]);
-    expect(filterReleasedStages(STAGES, gate).map((s) => s.stageNumber)).toEqual([1]);
+    expect(filterReleasedStages(STAGES, gate).map((s) => s.stageNumber)).toEqual([1, 2, 3]);
     expect(isHeroReleased('isolde', gate)).toBe(false);
-    expect(isStageReleased(2, gate)).toBe(false);
+    expect(isStageReleased(3, gate)).toBe(true);
+    expect(isStageReleased(4, gate)).toBe(false);
   });
 
-  it('unlocks all content only when dev mode and ?unlockAll=1 are both set', () => {
+  it('unlocks all 10 heroes and 10 stages only when dev mode and ?unlockAll=1 are both set', () => {
     const prodAttempt = resolveContentGate({ isDev: false, search: '?unlockAll=1' });
     expect(prodAttempt.unlockAll).toBe(false);
     expect(prodAttempt.allowLocalDraft).toBe(false);
@@ -47,10 +48,11 @@ describe('Content Gate & Phase 0 Terminology Contract', () => {
     const devOverride = resolveContentGate({ isDev: true, search: '?unlockAll=1' });
     expect(devOverride.unlockAll).toBe(true);
     expect(devOverride.releasedHeroIds).toHaveLength(10);
-    expect(devOverride.releasedStageNumbers).toHaveLength(8);
+    expect(devOverride.releasedStageNumbers).toHaveLength(10);
     expect(devOverride.allowQuickSkirmish).toBe(true);
     expect(devOverride.allowLocalDraft).toBe(true);
     expect(devOverride.allowSquadPresets).toBe(true);
+    expect(devOverride.allowShardHeroUnlock).toBe(false);
   });
 
   it('filters gated heroes out of runtime squads without mutating the source array', () => {
@@ -60,11 +62,18 @@ describe('Content Gate & Phase 0 Terminology Contract', () => {
 
     expect(filtered).toEqual(['kaelen', 'lyra', 'sera', 'dante']);
     expect(savedSquad).toEqual(['kaelen', 'isolde', 'lyra', 'malakor']);
+
+    // Respects maxSlots for fixed solo/duo Stage 1-2 squads
+    expect(filterReleasedSquad(['kaelen'], gate, 1)).toEqual(['kaelen']);
+    expect(filterReleasedSquad(['kaelen', 'sera'], gate, 2)).toEqual(['kaelen', 'sera']);
   });
 
-  it('enforces Phase 0 terminology renames while keeping internal IDs intact', () => {
-    expect(DOMAIN_META.phase.label).toBe('Flux');
-    expect(DOMAIN_META.phase.shortLabel).toBe('FLX');
+  it('enforces official Flux domain, Dante Marlowe, and 10-stage Arc 1 structure', () => {
+    expect(DOMAIN_META.flux.label).toBe('Flux');
+    expect(DOMAIN_META.flux.shortLabel).toBe('FLX');
+
+    const dante = CHARACTER_LIST.find((c) => c.id === 'dante')!;
+    expect(dante.name).toBe('Dante Marlowe');
 
     expect(ENEMIES_BY_ID.enemy_rail_hound.name).toBe('Hijacked Rail-Hound');
     expect(ENEMIES_BY_ID.elite_choir_executioner.name).toBe('Choir Executioner');
@@ -76,9 +85,9 @@ describe('Content Gate & Phase 0 Terminology Contract', () => {
     expect(STAT_TUNING_OPTIONS.eff_res.label).toBe('Resist Focus');
 
     const stage1 = STAGES.find((s) => s.stageNumber === 1)!;
-    const stage8 = STAGES.find((s) => s.stageNumber === 8)!;
-    expect(stage1.firstClearUnlockId).toBeUndefined();
-    expect(stage1.firstClearShards).toBe(50);
-    expect(stage8.name).toBe('Meridian Sanctum');
+    const stage10 = STAGES.find((s) => s.stageNumber === 10)!;
+    expect(stage1.fixedSquadIds).toEqual(['kaelen']);
+    expect(stage1.firstClearUnlockIds).toEqual(['sera']);
+    expect(stage10.name).toBe('Meridian Sanctum');
   });
 });

@@ -67,4 +67,30 @@ describe('Local 4v4 Snake Draft Engine', () => {
     expect(swapped.teamAPicks[0]).toBe(draft.teamAPicks[3]);
     expect(swapped.teamAPicks[3]).toBe(draft.teamAPicks[0]);
   });
+
+  it('enforces deadlock-free mandatory mixed-faction (>= 1 Axiom & >= 1 Rite) rule on both teams', () => {
+    let draft = createDraftState('teamA');
+    // P1 bans Axiom (sera), P2 bans Axiom (mira) -> 3 Axiom & 5 Rite left
+    draft = applyDraftSelection(draft, 'sera');
+    draft = applyDraftSelection(draft, 'mira');
+    // P1 picks 1st Rite (lyra)
+    draft = applyDraftSelection(draft, 'lyra');
+    // P2 picks 2 Rite (dante, isolde)
+    draft = applyDraftSelection(draft, 'dante');
+    draft = applyDraftSelection(draft, 'isolde');
+    // P1 picks 2 more Rite (malakor, vespera) -> P1 now has 3 Rite and 0 Axiom!
+    draft = applyDraftSelection(draft, 'malakor');
+    draft = applyDraftSelection(draft, 'vespera');
+    // P2 picks 2 Axiom (kaelen, renji) -> P2 now has 2 Rite + 2 Axiom (valid!)
+    draft = applyDraftSelection(draft, 'kaelen');
+    draft = applyDraftSelection(draft, 'renji');
+
+    // On P1's final slot (with 3 Rite), ONLY Axiom (noel) must be legal!
+    const availForP1Last = getAvailableDraftCharacterIds(draft);
+    expect(availForP1Last).toEqual(['noel']);
+
+    draft = applyDraftSelection(draft, 'noel');
+    expect(draft.phase).toBe('ready');
+    expect(draft.teamAPicks).toContain('noel');
+  });
 });

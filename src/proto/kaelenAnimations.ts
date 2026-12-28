@@ -761,7 +761,7 @@ function createSkillClip(): THREE.AnimationClip {
  * - Phase B (1.15 - 7.35s):
  *     1.15 - 2.05s: Tactile Left-Hand Lever Rack + Barrel Wings Unfold
  *     2.05 - 2.90s: Crane Glide Eye-Lock lift + confident shoulder broaden
- *     2.90 - 3.20s: Iris Wipe -> Domain Shift (Ballistic Blueprint Void)
+ *     2.90 - 3.20s: Iris Wipe -> Ultimate Scene (Ballistic Blueprint Void)
  *     3.05 - 4.55s: Grounded Drop-Knee Braced Lunge (both soles firmly planted!) -> OTS Corridor Lock
  *     4.55 - 5.80s: Trigger Pull + Chained Recoil Ripple + Sustained Power Brace
  *     5.80 - 7.35s: Reality Shatter -> Controlled Heroic Rise -> Wings Fold -> Smooth Settle into Idle!

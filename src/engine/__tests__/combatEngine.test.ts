@@ -129,16 +129,19 @@ describe('Pure Battle Engine', () => {
       actorId: kaelen.unitId,
       targetId: enemy.unitId,
     });
-    expect(preview.targets[0].triggersReaction).toBe('phase_fracture');
+    expect(preview.targets[0].triggersReaction).toBe('crossphase_fracture');
+    expect(preview.targets[0].willConsumeMark?.kind).toBe('rite_sigil');
 
     const res1 = dispatchCommand(state, {
       type: 'SKILL',
       actorId: kaelen.unitId,
       targetId: enemy.unitId,
     });
-    expect(res1.events.some((e) => e.type === 'REACTION_TRIGGERED' && e.reaction === 'phase_fracture')).toBe(
-      true,
-    );
+    expect(
+      res1.events.some(
+        (e) => e.type === 'REACTION_TRIGGERED' && e.reaction === 'crossphase_fracture',
+      ),
+    ).toBe(true);
     const enemyAfter1 = res1.nextState.units.find((u) => u.unitId === enemy.unitId)!;
     // Rite Sigil consumed, Vector Lock applied by Kaelen's skill
     expect(hasStatus(enemyAfter1, 'rite_sigil')).toBe(false);
@@ -156,7 +159,9 @@ describe('Pure Battle Engine', () => {
       targetId: enemy.unitId,
     });
     expect(
-      res2.events.some((e) => e.type === 'REACTION_TRIGGERED' && e.reaction === 'resonant_collapse'),
+      res2.events.some(
+        (e) => e.type === 'REACTION_TRIGGERED' && e.reaction === 'crossphase_collapse',
+      ),
     ).toBe(true);
     const isoldeAfter2 = res2.nextState.units.find((u) => u.unitId === isolde.unitId)!;
     // Skill (+30) + Resonant Collapse (+10) = +40 Energy
@@ -287,11 +292,11 @@ describe('Pure Battle Engine', () => {
   });
 
   it('applies Pre-Battle Temporary Upgrades and triggers Mid-Battle Surge between waves', () => {
-    const generated = generateStageWaveRosters(3, 808);
+    const generated = generateStageWaveRosters(5, 808);
     const { state } = createBattleState({
       mode: 'vs_ai',
       seed: 808,
-      stageNumber: 3,
+      stageNumber: 5,
       teamACharacterIds: ['kaelen', 'sera', 'lyra', 'dante'],
       teamBCharacterIds: generated.waves[0],
       teamBWaveCharacterIds: generated.waves,

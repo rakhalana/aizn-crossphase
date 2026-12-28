@@ -388,13 +388,13 @@ export class VfxManager {
   }
 
   /**
-   * Cross-Phase Reactions (vfx-language.md):
-   * - Phase Fracture: pale #CFC6F0 glass shear + flat shard scatter.
-   * - Resonant Collapse: Axiom line piercing Rite bronze ring + deep #382D54 shock dust.
+   * Crossphase Reactions:
+   * - Crossphase: Fracture: pale #CFC6F0 glass shear + flat shard scatter.
+   * - Crossphase: Collapse: Axiom line piercing Rite bronze ring + deep #382D54 shock dust.
    */
   public spawnReactionBurst(
     pos: THREE.Vector3,
-    reaction: 'phase_fracture' | 'resonant_collapse',
+    reaction: 'crossphase_fracture' | 'crossphase_collapse',
   ): void {
     // Pale #CFC6F0 diagonal glass fracture blade
     const bladeGeo = new THREE.PlaneGeometry(2.5, 0.16);
@@ -407,7 +407,7 @@ export class VfxManager {
     });
     const blade = new THREE.Mesh(bladeGeo, bladeMat);
     blade.position.set(pos.x, 1.05, pos.z);
-    blade.rotation.set(0.15, Math.PI / 2, reaction === 'phase_fracture' ? 0.45 : -0.35);
+    blade.rotation.set(0.15, Math.PI / 2, reaction === 'crossphase_fracture' ? 0.45 : -0.35);
     this.pushEffect({
       mesh: blade,
       age: 0,
@@ -424,7 +424,7 @@ export class VfxManager {
     // Grounded shockwave ring (#CFC6F0 / #382D54)
     const floorGeo = new THREE.RingGeometry(0.45, 0.88, 24);
     const floorMat = new THREE.MeshBasicMaterial({
-      color: reaction === 'phase_fracture' ? PALETTE.crossphase.seam : PALETTE.crossphase.seamDeep,
+      color: reaction === 'crossphase_fracture' ? PALETTE.crossphase.seam : PALETTE.crossphase.seamDeep,
       transparent: true,
       opacity: 0.86,
       side: THREE.DoubleSide,

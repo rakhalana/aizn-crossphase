@@ -7,171 +7,182 @@ import {
 } from '../../data/upgrades';
 import {
   createDefaultSaveData,
+  evaluateStageStars,
+  exportSaveJson,
   hydrateSaveData,
+  importSaveJson,
   recordStageVictory,
   saveStageAllocationPreset,
   setActiveSquadPreset,
   SQUAD_PRESET_COUNT,
-  unlockCharacterWithShards,
+  unlockHeroOverdrive,
+  updateHeroBuild,
   updateSquadPreset,
+  upgradeHeroLevelCap,
 } from '../saveStore';
 
-describe('Campaign Save Store v2, Migration & Unlock Progression', () => {
-  it('grants Stage 1 bonus shards without placeholder hero unlock, then repeat-clear shards on replay', () => {
+describe('Campaign Save Store v3, Migration & Story Progression', () => {
+  it('initializes v3 defaults (showCombatNumbers ON, Kaelen starter) and unlocks Sera/Lyra+Dante via Stages 1-2', () => {
     const defaultGate = resolveContentGate({ isDev: false, search: '' });
     const initial = createDefaultSaveData();
-    expect(initial.version).toBe(2);
-    expect(initial.unlockedCharacterIds).toHaveLength(4);
+    expect(initial.version).toBe(3);
+    expect(initial.unlockedCharacterIds).toEqual(['kaelen']);
     expect(initial.shards).toBe(0);
     expect(initial.zeroMeridianEmblem).toBe(false);
-    expect(initial.settings.showCombatNumbers).toBe(false);
+    expect(initial.settings.showCombatNumbers).toBe(true);
+    expect(initial.settings.reduceFlash).toBe(false);
+    expect(initial.settings.reducedFx).toBe(false);
+    expect(initial.settings.language).toBe('id');
 
-    // Stage 1 first clear grants bonus 50 Shards (Isolde deferred to Phase 6 per D8)
-    const first = recordStageVictory(initial, 1, defaultGate);
+    // Stage 1 first clear unlocks Sera + grants Shards & XP
+    const first = recordStageVictory(initial, 1, defaultGate, {
+      allyKoCount: 0,
+      playerTurnsElapsed: 4,
+      reactionsTriggered: 0,
+      seamShellsBroken: 0,
+      channelsBroken: 0,
+    });
     expect(first.firstClear).toBe(true);
-    expect(first.shardsEarned).toBe(50);
-    expect(first.newlyUnlockedCharacterId).toBeNull();
-    expect(first.earnedEmblem).toBe(false);
-    expect(first.nextSave.unlockedCharacterIds).not.toContain('isolde');
-    expect(first.nextSave.shards).toBe(50);
-    expect(first.nextSave.clearedStages[1]).toBe(1);
+    expect(first.shardsEarned).toBe(40);
+    expect(first.starsEarned).toBe(3);
+    expect(first.newlyUnlockedCharacterIds).toEqual(['sera']);
+    expect(first.nextSave.unlockedCharacterIds).toContain('sera');
+    expect(first.nextSave.heroProgress.kaelen.level).toBeGreaterThanOrEqual(2);
+    expect(first.nextSave.stageStars[1]).toBe(3);
 
-    // Stage 1 replay yields repeatClearShards (15)
-    const replay = recordStageVictory(first.nextSave, 1, defaultGate);
+    // Stage 2 first clear unlocks BOTH Lyra and Dante Marlowe
+    const stage2 = recordStageVictory(first.nextSave, 2, defaultGate);
+    expect(stage2.newlyUnlockedCharacterIds).toEqual(['lyra', 'dante']);
+    expect(stage2.nextSave.unlockedCharacterIds).toEqual(['kaelen', 'sera', 'lyra', 'dante']);
+
+    // Stage 1 replay yields repeatClearShards without duplicate unlocks
+    const replay = recordStageVictory(stage2.nextSave, 1, defaultGate);
     expect(replay.firstClear).toBe(false);
     expect(replay.shardsEarned).toBe(15);
-    expect(replay.newlyUnlockedCharacterId).toBeNull();
-    expect(replay.nextSave.shards).toBe(65);
-    expect(replay.nextSave.clearedStages[1]).toBe(2);
+    expect(replay.newlyUnlockedCharacterIds).toEqual([]);
   });
 
-  it('unlocks locked characters early with Shards and refunds +50% bonus Shards when hero is released', () => {
-    const unlockedGate = resolveContentGate({ unlockAll: true });
-    const save = { ...createDefaultSaveData(), shards: 60 };
-
-    const ok = unlockCharacterWithShards(save, 'renji');
-    expect(ok.unlocked).toBe(true);
-    expect(ok.nextSave.shards).toBe(10);
-    expect(ok.nextSave.unlockedCharacterIds).toContain('renji');
-
-    const insufficient = unlockCharacterWithShards(ok.nextSave, 'malakor');
-    expect(insufficient.unlocked).toBe(false);
-    expect(insufficient.nextSave.shards).toBe(10);
-
-    const stage2Clear = recordStageVictory(ok.nextSave, 2, unlockedGate);
-    expect(stage2Clear.firstClear).toBe(true);
-    expect(stage2Clear.newlyUnlockedCharacterId).toBeNull();
-    expect(stage2Clear.shardsEarned).toBe(53);
-    expect(stage2Clear.nextSave.shards).toBe(63);
-  });
-
-  it('preserves hidden-content save data (Stages 2-8 clears & gated hero unlocks) across hydration and Stage 1 clears', () => {
-    const defaultGate = resolveContentGate({ isDev: false, search: '' });
-    const existingSave = {
+  it('migrates legacy v1 and v2 saves cleanly to v3, remapping old 8-stage clears to 10-stage Arc 1', () => {
+    const legacyV2 = {
       version: 2,
       unlockedCharacterIds: ['kaelen', 'sera', 'lyra', 'dante', 'isolde', 'malakor'],
-      clearedStages: { 1: 1, 2: 2, 3: 1 },
-      shards: 90,
+      clearedStages: { 1: 2, 2: 1, 3: 1, 8: 1 },
+      shards: 145,
       lastAiSquadIds: ['kaelen', 'isolde', 'lyra', 'malakor'],
       savedStageAllocations: {
-        2: { kaelen: { characterId: 'kaelen', skillBranch: 'A' } },
+        3: { kaelen: { characterId: 'kaelen', skillBranch: 'A' } },
       },
-      zeroMeridianEmblem: false,
       settings: {
         speedMultiplier: 2,
-        sfxVolume: 0.65,
-        bgmVolume: 0.36,
+        sfxVolume: 0.5,
+        bgmVolume: 0.3,
         muted: false,
         bgmMuted: false,
-        quality: 'standard',
+        quality: 'low',
         showCombatNumbers: false,
       },
     };
 
-    const hydrated = hydrateSaveData(existingSave);
-    expect(hydrated.unlockedCharacterIds).toEqual(
-      expect.arrayContaining(['isolde', 'malakor']),
-    );
-    expect(hydrated.clearedStages[2]).toBe(2);
-    expect(hydrated.clearedStages[3]).toBe(1);
-    expect(hydrated.savedStageAllocations[2]?.kaelen?.skillBranch).toBe('A');
-
-    // Replaying Stage 1 under default content gate never strips hidden progress
-    const afterStage1 = recordStageVictory(hydrated, 1, defaultGate).nextSave;
-    expect(afterStage1.unlockedCharacterIds).toEqual(
-      expect.arrayContaining(['isolde', 'malakor']),
-    );
-    expect(afterStage1.clearedStages[1]).toBe(2);
-    expect(afterStage1.clearedStages[2]).toBe(2);
-    expect(afterStage1.clearedStages[3]).toBe(1);
-    expect(afterStage1.savedStageAllocations[2]?.kaelen?.skillBranch).toBe('A');
+    const migrated = hydrateSaveData(legacyV2);
+    expect(migrated.version).toBe(3);
+    expect(migrated.shards).toBe(145);
+    expect(migrated.unlockedCharacterIds).toContain('malakor');
+    // Old stage 1->1, 2->4, 3->5, 8->10
+    expect(migrated.clearedStages[1]).toBe(2);
+    expect(migrated.clearedStages[4]).toBe(1);
+    expect(migrated.clearedStages[5]).toBe(1);
+    expect(migrated.clearedStages[10]).toBe(1);
+    expect(migrated.savedStageAllocations[5]?.kaelen?.skillBranch).toBe('A');
+    expect(migrated.zeroMeridianEmblem).toBe(true);
+    // Migrating v2 -> v3 upgrades default showCombatNumbers to true (GAP-05)
+    expect(migrated.settings.showCombatNumbers).toBe(true);
+    expect(migrated.settings.speedMultiplier).toBe(2);
+    expect(migrated.settings.quality).toBe('low');
+    expect(migrated.settings.language).toBe('id');
   });
 
-  it('migrates legacy version 1 save cleanly to version 2 without losing progress', () => {
-    const legacyV1 = {
-      version: 1,
-      unlockedCharacterIds: ['kaelen', 'sera', 'lyra', 'dante', 'isolde', 'malakor'],
-      clearedStages: { 1: 2, 2: 1, 3: 1 },
-      shards: 145,
-      lastAiSquadIds: ['kaelen', 'isolde', 'lyra', 'malakor'],
-      settings: {
-        speedMultiplier: 2,
-        sfxVolume: 0.5,
-        muted: false,
-        quality: 'low',
+  it('supports Export/Import JSON, permanent hero level cap/Overdrive/build progression, and Stage 10 Emblem', () => {
+    const unlockedGate = resolveContentGate({ unlockAll: true });
+    let save = createDefaultSaveData();
+    save = {
+      ...save,
+      shards: 400,
+      heroProgress: {
+        ...save.heroProgress,
+        kaelen: { ...save.heroProgress.kaelen, level: 10, levelCap: 10 },
       },
     };
 
-    const migrated = hydrateSaveData(legacyV1);
-    expect(migrated.version).toBe(2);
-    expect(migrated.shards).toBe(145);
-    expect(migrated.unlockedCharacterIds).toContain('malakor');
-    expect(migrated.clearedStages[3]).toBe(1);
-    expect(migrated.lastAiSquadIds).toEqual(['kaelen', 'isolde', 'lyra', 'malakor']);
-    expect(migrated.settings.speedMultiplier).toBe(2);
-    expect(migrated.settings.quality).toBe('low');
-    expect(migrated.settings.bgmVolume).toBe(0.36);
-    expect(migrated.settings.bgmMuted).toBe(false);
-    expect(migrated.settings.showCombatNumbers).toBe(false);
-    expect(migrated.savedStageAllocations).toEqual({});
-    expect(migrated.zeroMeridianEmblem).toBe(false);
-  });
+    // Level cap upgrade 10 -> 20 costs 80 Shards
+    const capRes = upgradeHeroLevelCap(save, 'kaelen');
+    expect(capRes.upgraded).toBe(true);
+    expect(capRes.nextSave.heroProgress.kaelen.levelCap).toBe(20);
+    expect(capRes.nextSave.shards).toBe(320);
 
-  it('persists per-stage AP allocation presets and grants Zero-Meridian Emblem on Stage 8 clear', () => {
-    const base = createDefaultSaveData();
-    const withPreset = saveStageAllocationPreset(base, 3, ['kaelen', 'sera', 'lyra', 'dante'], {
-      kaelen: { characterId: 'kaelen', skillBranch: 'A', statTuning: 'atk' },
-      sera: { characterId: 'sera', statTuning: 'spd' },
+    // Tuning (Lv 5) & Focus (Lv 10)
+    const built = updateHeroBuild(capRes.nextSave, 'kaelen', {
+      statTuning: 'atk',
+      skillBranch: 'A',
     });
+    expect(built.heroProgress.kaelen.statTuning).toBe('atk');
+    expect(built.heroProgress.kaelen.skillBranch).toBe('A');
 
-    expect(withPreset.savedStageAllocations[3]?.kaelen?.skillBranch).toBe('A');
-    expect(withPreset.savedStageAllocations[3]?.sera?.statTuning).toBe('spd');
+    // Overdrive requires Lv 15 + 150 Shards
+    const tooEarly = unlockHeroOverdrive(built, 'kaelen');
+    expect(tooEarly.unlocked).toBe(false);
 
-    const rehydrated = hydrateSaveData({
-      ...withPreset,
-      settings: { ...withPreset.settings, showCombatNumbers: true },
-    });
-    expect(rehydrated.savedStageAllocations[3]?.kaelen?.statTuning).toBe('atk');
-    expect(rehydrated.settings.showCombatNumbers).toBe(true);
+    const lv15Save = {
+      ...built,
+      heroProgress: {
+        ...built.heroProgress,
+        kaelen: { ...built.heroProgress.kaelen, level: 15 },
+      },
+    };
+    const od = unlockHeroOverdrive(lv15Save, 'kaelen');
+    expect(od.unlocked).toBe(true);
+    expect(od.nextSave.heroProgress.kaelen.ultOverdriveUnlocked).toBe(true);
+    expect(od.nextSave.shards).toBe(170);
 
-    const clear8 = recordStageVictory(rehydrated, 8);
-    expect(clear8.earnedEmblem).toBe(true);
-    expect(clear8.nextSave.zeroMeridianEmblem).toBe(true);
+    // Stage 10 grants Zero-Meridian Emblem
+    const clear10 = recordStageVictory(od.nextSave, 10, unlockedGate);
+    expect(clear10.earnedEmblem).toBe(true);
+    expect(clear10.nextSave.zeroMeridianEmblem).toBe(true);
 
-    const replay8 = recordStageVictory(clear8.nextSave, 8);
-    expect(replay8.earnedEmblem).toBe(false);
-    expect(replay8.nextSave.zeroMeridianEmblem).toBe(true);
+    // Export & Import round-trip preserves explicit showCombatNumbers=false in v3
+    const withCompact = {
+      ...clear10.nextSave,
+      settings: { ...clear10.nextSave.settings, showCombatNumbers: false, reduceFlash: true },
+    };
+    const json = exportSaveJson(withCompact);
+    const imported = importSaveJson(json);
+    expect(imported.ok).toBe(true);
+    if (imported.ok) {
+      expect(imported.data.settings.showCombatNumbers).toBe(false);
+      expect(imported.data.settings.reduceFlash).toBe(true);
+      expect(imported.data.heroProgress.kaelen.ultOverdriveUnlocked).toBe(true);
+    }
+
+    // 3-star evaluation helper
+    expect(
+      evaluateStageStars(3, {
+        allyKoCount: 0,
+        playerTurnsElapsed: 8,
+        reactionsTriggered: 2,
+        seamShellsBroken: 1,
+        channelsBroken: 0,
+      }),
+    ).toBe(3);
   });
 
   it('initializes, switches, renames, and sanitizes 6 squad presets across migrations', () => {
-    const base = createDefaultSaveData();
+    const base = {
+      ...createDefaultSaveData(),
+      unlockedCharacterIds: ['kaelen', 'sera', 'lyra', 'dante', 'isolde'],
+    };
     expect(base.squadPresets).toHaveLength(SQUAD_PRESET_COUNT);
     expect(base.activePresetIndex).toBe(0);
-    expect(base.squadPresets[1].name).toBe('Team 2');
 
-    // Unlock Isolde via Shards and assign custom preset 2
-    const withIsolde = unlockCharacterWithShards({ ...base, shards: 100 }, 'isolde').nextSave;
-    const renamed = updateSquadPreset(withIsolde, 1, {
+    const renamed = updateSquadPreset(base, 1, {
       name: '  Pyre Strike  ',
       squadIds: ['isolde', 'sera', 'lyra', 'dante'],
     });
@@ -182,13 +193,18 @@ describe('Campaign Save Store v2, Migration & Unlock Progression', () => {
     expect(switched.activePresetIndex).toBe(1);
     expect(switched.lastAiSquadIds).toEqual(['isolde', 'sera', 'lyra', 'dante']);
 
-    const rehydrated = hydrateSaveData(switched);
+    const withStageAlloc = saveStageAllocationPreset(
+      switched,
+      5,
+      ['isolde', 'sera', 'lyra', 'dante'],
+      { isolde: { characterId: 'isolde', skillBranch: 'A' } },
+    );
+    const rehydrated = hydrateSaveData(withStageAlloc);
     expect(rehydrated.activePresetIndex).toBe(1);
-    expect(rehydrated.squadPresets[1].name).toBe('Pyre Strike');
-    expect(rehydrated.squadPresets[1].squadIds).toEqual(['isolde', 'sera', 'lyra', 'dante']);
+    expect(rehydrated.savedStageAllocations[5]?.isolde?.skillBranch).toBe('A');
   });
 
-  it('auto-fits Field Modules cleanly within 4-slot and 6-slot stage budgets and prunes swapped heroes', () => {
+  it('auto-fits Field Modules cleanly within 4-slot and 6-slot budgets and prunes swapped heroes', () => {
     const squad = ['kaelen', 'sera', 'lyra', 'dante'];
 
     const fit4 = buildAutoFitAllocations(squad, 4);

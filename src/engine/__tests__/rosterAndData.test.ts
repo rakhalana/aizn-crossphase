@@ -19,31 +19,29 @@ describe('Static Game Data Integrity', () => {
     expect(rite.map((c) => c.role).sort()).toEqual([...expectedRoles].sort());
   });
 
-  it('starts vs AI with 4 starters (2 Axiom, 2 Rite) covering all 3 Domains', () => {
-    expect(STARTER_CHARACTER_IDS).toHaveLength(4);
-    const starters = CHARACTER_LIST.filter((c) => c.starterUnlocked);
-    expect(starters.filter((c) => c.faction === 'axiom')).toHaveLength(2);
-    expect(starters.filter((c) => c.faction === 'rite')).toHaveLength(2);
-
-    const domains = new Set(starters.map((c) => c.domain));
-    expect(domains.size).toBe(3);
+  it('starts campaign with Kaelen solo and unlocks all remaining 9 heroes through Arc 1 story stages', () => {
+    expect(STARTER_CHARACTER_IDS).toEqual(['kaelen']);
+    const unlockStages = CHARACTER_LIST.filter((c) => !c.starterUnlocked)
+      .map((c) => c.unlockStage)
+      .sort((a, b) => (a ?? 0) - (b ?? 0));
+    expect(unlockStages).toEqual([2, 3, 3, 4, 5, 6, 7, 8, 9]);
   });
 
-  it('provides upgrade trees for all 10 characters, 6 surge cards, and 8 stages', () => {
+  it('provides upgrade trees for all 10 characters, 6 surge cards, and 10 Arc 1 stages', () => {
     for (const char of CHARACTER_LIST) {
       expect(CHARACTER_UPGRADE_TREES[char.id]).toBeDefined();
       expect(CHARACTER_UPGRADE_TREES[char.id].skillBranches).toHaveLength(2);
     }
     expect(SURGE_CARDS).toHaveLength(6);
-    expect(STAGES).toHaveLength(8);
+    expect(STAGES).toHaveLength(10);
   });
 
-  it('enforces the Domain triangle Kinetic > Phase > Arcane > Kinetic', () => {
-    expect(getDomainRelation('kinetic', 'phase')).toBe('advantage');
-    expect(getDomainRelation('phase', 'arcane')).toBe('advantage');
+  it('enforces the Domain triangle Kinetic > Flux > Arcane > Kinetic', () => {
+    expect(getDomainRelation('kinetic', 'flux')).toBe('advantage');
+    expect(getDomainRelation('flux', 'arcane')).toBe('advantage');
     expect(getDomainRelation('arcane', 'kinetic')).toBe('advantage');
 
-    expect(getDomainRelation('phase', 'kinetic')).toBe('disadvantage');
+    expect(getDomainRelation('flux', 'kinetic')).toBe('disadvantage');
     expect(getDomainMultiplier('advantage')).toBe(1.2);
     expect(getDomainMultiplier('neutral')).toBe(1.0);
     expect(getDomainMultiplier('disadvantage')).toBe(0.8);

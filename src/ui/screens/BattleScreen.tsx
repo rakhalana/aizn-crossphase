@@ -31,7 +31,7 @@ import type {
 import { ArenaScene, type ProjectedAnchor } from '../../scene/ArenaScene';
 import { CutsceneDirector } from '../../scene/CutsceneDirector';
 import { resolveStageLocation } from '../../scene/StageBackdropBuilder';
-import type { GameSettings } from '../../storage/saveStore';
+import type { BattleResultSummary, GameSettings } from '../../storage/saveStore';
 import { ActionBar } from '../components/ActionBar';
 import { DialogueOverlay } from '../components/DialogueOverlay';
 import { InspectDrawer } from '../components/InspectDrawer';
@@ -55,8 +55,11 @@ import {
 export interface BattleRewardSummary {
   stageNumber: number;
   shardsEarned: number;
+  xpEarned?: number;
+  starsEarned?: number;
   firstClear: boolean;
   newlyUnlockedCharacterId: string | null;
+  newlyUnlockedCharacterIds?: string[];
   hasNextStage: boolean;
   earnedEmblem?: boolean;
 }
@@ -66,7 +69,7 @@ interface BattleScreenProps {
   settings: GameSettings;
   contentGate?: ContentGateConfig;
   rewardSummary?: BattleRewardSummary | null;
-  onBattleFinished?: (winner: TeamId, turnCount: number) => void;
+  onBattleFinished?: (winner: TeamId, turnCount: number, summary?: BattleResultSummary) => void;
   onUpdateSettings: (patch: Partial<GameSettings>) => void;
   onExit: () => void;
   onRematch: () => void;
@@ -127,6 +130,7 @@ export function BattleScreen({
   const [battleState, setBattleState] = useState<BattleState | null>(null);
   const [animating, setAnimating] = useState(false);
   const [selectedAction, setSelectedAction] = useState<Exclude<ActionKind, 'ultimate'>>('basic');
+  const [pushArmed, setPushArmed] = useState(false);
   const [pendingUltUnitId, setPendingUltUnitId] = useState<string | null>(null);
   const [selectedTargetId, setSelectedTargetId] = useState<string | null>(null);
   const [inspectedUnitId, setInspectedUnitId] = useState<string | null>(null);
@@ -182,7 +186,13 @@ export function BattleScreen({
           }
           if (next.phase === 'finished' && next.winner && !finishReportedRef.current) {
             finishReportedRef.current = true;
-            onBattleFinishedRef.current?.(next.winner, next.turnCount);
+            onBattleFinishedRef.current?.(next.winner, next.turnCount, {
+              allyKoCount: next.allyKoCount,
+              playerTurnsElapsed: next.playerTurnsElapsed,
+              reactionsTriggered: next.reactionsTriggered,
+              seamShellsBroken: next.seamShellsBroken,
+              channelsBroken: next.channelsBroken,
+            });
           }
         },
         onAnimatingChanged: (flag) => setAnimating(flag),
@@ -213,6 +223,7 @@ export function BattleScreen({
       hasPreDialogue,
     );
     coordinator.setSpeedMultiplier(settings.speedMultiplier);
+    coordinator.setAutoBattle(Boolean(settings.autoBattle));
 
     const scene = new ArenaScene(
       container,
@@ -278,11 +289,12 @@ export function BattleScreen({
     setup.stageNumber,
   ]);
 
-  // Sync runtime speed & quality changes
+  // Sync runtime speed, auto-battle & quality changes
   useEffect(() => {
     coordinatorRef.current?.setSpeedMultiplier(settings.speedMultiplier);
+    coordinatorRef.current?.setAutoBattle(Boolean(settings.autoBattle));
     sceneRef.current?.setQuality(settings.quality);
-  }, [settings.speedMultiplier, settings.quality]);
+  }, [settings.speedMultiplier, settings.autoBattle, settings.quality]);
 
   const activeUnit = useMemo(() => {
     if (!battleState?.activeUnitId) return null;
@@ -315,6 +327,7 @@ export function BattleScreen({
 
   useEffect(() => {
     setSelectedAction('basic');
+    setPushArmed(false);
     setPendingUltUnitId(null);
   }, [activeUnit?.unitId, battleState?.phase]);
 
@@ -375,6 +388,7 @@ export function BattleScreen({
       type,
       actorId: activeUnit.unitId,
       targetId: selectedTargetId ?? undefined,
+      push: type === 'SKILL' ? pushArmed : undefined,
     });
   }, [
     battleState,
@@ -384,6 +398,7 @@ export function BattleScreen({
     canControlNormalTurn,
     activeUnit,
     selectedAction,
+    pushArmed,
     selectedTargetId,
   ]);
 
@@ -470,6 +485,7 @@ export function BattleScreen({
       type,
       actorId: activeUnit.unitId,
       targetId: selectedTargetId ?? undefined,
+      push: type === 'SKILL' ? pushArmed : undefined,
     });
   }, [
     battleState,
@@ -482,6 +498,7 @@ export function BattleScreen({
     activeUnit,
     currentPreview,
     selectedAction,
+    pushArmed,
   ]);
 
   canDirectTapRef.current = Boolean(
@@ -649,11 +666,12 @@ export function BattleScreen({
   }, [previewActor, battleState, pendingUltUnitId, selectedAction]);
 
   const activeUnitIsAxiom = (activeUnit?.faction ?? 'axiom') === 'axiom';
-  const skillBlocked =
+  const skillHardLocked =
     !activeUnit ||
     !battleState ||
     hasStatus(activeUnit, 'seal') ||
-    (activeTeamState?.sp ?? 0) < 1;
+    hasStatus(activeUnit, 'backlash_lock');
+  const skillBlocked = skillHardLocked || (!pushArmed && (activeTeamState?.sp ?? 0) < 1);
 
   const activeBoss = useMemo(
     () =>
@@ -827,10 +845,53 @@ export function BattleScreen({
                     )}
                   </div>
 
+                  {/* Stagger Gauge bar directly under HP when staggerMax > 0 */}
+                  {enemy.staggerMax > 0 && (
+                    <div
+                      className="h-[3px] w-[68px] lg:w-[94px] overflow-hidden"
+                      style={{
+                        backgroundColor: 'rgba(14, 13, 22, 0.78)',
+                        borderRadius: '1px',
+                      }}
+                      title={`Stagger ${enemy.stagger}/${enemy.staggerMax}`}
+                    >
+                      <div
+                        className="h-full transition-[width] duration-200"
+                        style={{
+                          width: `${Math.round((enemy.stagger / enemy.staggerMax) * 100)}%`,
+                          backgroundColor: PALETTE.rite.bronzeLight,
+                        }}
+                      />
+                    </div>
+                  )}
+
+                  {/* Vector Lock Theme Reveal: shows AI plannedIntent when >= 1 Vector Lock stack is active */}
+                  {hasStatus(enemy, 'vector_lock') && enemy.plannedIntent && (
+                    <div
+                      className="px-2 py-0.5 font-semibold whitespace-nowrap"
+                      style={{
+                        fontSize: '11px',
+                        backgroundColor: 'rgba(18, 42, 46, 0.88)',
+                        color: PALETTE.semantic.shieldAxiom,
+                        borderLeft: `2px solid ${PALETTE.axiom.tealLight}`,
+                      }}
+                    >
+                      {enemy.plannedIntent.skillName}
+                      {enemy.plannedIntent.targetId
+                        ? ` -> ${getShortName(
+                            battleState.units.find((u) => u.unitId === enemy.plannedIntent?.targetId)
+                              ?.characterId ?? '',
+                            battleState.units.find((u) => u.unitId === enemy.plannedIntent?.targetId)
+                              ?.name ?? 'Target',
+                          )}`
+                        : ''}
+                    </div>
+                  )}
+
                   {/* Minimal Compact Status Icons */}
                   {enemy.statuses.length > 0 && (
                     <div className="flex flex-wrap justify-center gap-1">
-                      {enemy.statuses.slice(0, 3).map((st, idx) => (
+                      {enemy.statuses.slice(0, 4).map((st, idx) => (
                         <StatusPill key={`${st.kind}-${idx}`} status={st} compact />
                       ))}
                     </div>
@@ -894,16 +955,46 @@ export function BattleScreen({
                           backgroundColor: PALETTE.crossphase.seam,
                           color: PALETTE.rite.inkDeep,
                           borderLeft: `3px solid ${
-                            selectedTargetPreview.triggersReaction === 'phase_fracture'
+                            selectedTargetPreview.triggersReaction === 'crossphase_fracture'
                               ? PALETTE.axiom.teal
                               : PALETTE.rite.oxblood
                           }`,
                           boxShadow: '0 3px 12px rgba(10, 9, 18, 0.78)',
                         }}
                       >
-                        {selectedTargetPreview.triggersReaction === 'phase_fracture'
+                        {selectedTargetPreview.triggersReaction === 'crossphase_fracture'
                           ? 'CROSSPHASE: FRACTURE'
                           : 'CROSSPHASE: COLLAPSE'}
+                      </span>
+                    )}
+
+                    {selectedTargetPreview.willConsumeMark && (
+                      <span
+                        className="animate-p5-stamp inline-block px-2 py-0.5 font-semibold whitespace-nowrap"
+                        style={{
+                          fontSize: '12px',
+                          lineHeight: 1.15,
+                          backgroundColor: 'rgba(20, 19, 30, 0.88)',
+                          color: PALETTE.crossphase.seam,
+                          borderLeft: `3px solid ${PALETTE.crossphase.seam}`,
+                        }}
+                      >
+                        Tanda akan terpakai
+                      </span>
+                    )}
+
+                    {selectedTargetPreview.willBreakSeamShell && (
+                      <span
+                        className="animate-p5-stamp inline-block px-2 py-0.5 font-bold uppercase whitespace-nowrap"
+                        style={{
+                          fontSize: '12px',
+                          lineHeight: 1.15,
+                          backgroundColor: PALETTE.crossphase.seamDeep,
+                          color: PALETTE.crossphase.white,
+                          borderLeft: `3px solid ${PALETTE.crossphase.seam}`,
+                        }}
+                      >
+                        PECAH CANGKANG CELAH
                       </span>
                     )}
 
@@ -1165,6 +1256,20 @@ export function BattleScreen({
                   />
                 )}
 
+                {battleState.surviveTurns && (
+                  <span
+                    className="hud-text-shadow font-semibold uppercase tracking-wider shrink-0 px-2 py-0.5"
+                    style={{
+                      fontSize: '13px',
+                      backgroundColor: 'rgba(20, 19, 30, 0.78)',
+                      color: PALETTE.rite.bronzeLight,
+                      borderLeft: `2px solid ${PALETTE.rite.bronzeLight}`,
+                    }}
+                  >
+                    Bertahan {battleState.playerTurnsElapsed}/{battleState.surviveTurns}
+                  </span>
+                )}
+
                 {battleState.totalWaves > 1 && (
                   <span
                     className="hidden md:inline hud-text-shadow font-semibold uppercase tracking-wider shrink-0"
@@ -1179,24 +1284,46 @@ export function BattleScreen({
 
           {/* Top-Right Borderless Utility Icon Strip (Zero Boxes, >= 44x44px hit targets) */}
           <div className="pointer-events-auto absolute right-2 lg:right-5 top-1.5 lg:top-3.5 flex items-center gap-1 lg:gap-2">
+            {!isLocalMode && (
+              <button
+                type="button"
+                onClick={() => {
+                  soundEngine.playAxiomClick();
+                  onUpdateSettings({ autoBattle: !settings.autoBattle });
+                }}
+                className="tap-target hud-text-shadow inline-flex items-center justify-center px-2.5 font-semibold transition-opacity hover:opacity-100"
+                style={{
+                  fontSize: '14px',
+                  color: settings.autoBattle ? PALETTE.axiom.tealLight : PALETTE.crossphase.white,
+                  opacity: settings.autoBattle ? 1 : 0.85,
+                  borderBottom: settings.autoBattle
+                    ? `2px solid ${PALETTE.axiom.tealLight}`
+                    : '2px solid transparent',
+                }}
+                aria-label="Toggle Auto-Battle"
+              >
+                Auto
+              </button>
+            )}
+
             <button
               type="button"
               onClick={() => {
                 soundEngine.playAxiomClick();
-                onUpdateSettings({
-                  speedMultiplier: settings.speedMultiplier === 1 ? 2 : 1,
-                });
+                const nextSpeed: 1 | 2 | 3 =
+                  settings.speedMultiplier === 1 ? 2 : settings.speedMultiplier === 2 ? 3 : 1;
+                onUpdateSettings({ speedMultiplier: nextSpeed });
               }}
               className="tap-target hud-text-shadow inline-flex items-center justify-center px-3 font-mono-num font-semibold transition-opacity hover:opacity-100"
               style={{
                 fontSize: '15px',
                 color:
-                  settings.speedMultiplier === 2
+                  settings.speedMultiplier > 1
                     ? PALETTE.crossphase.seam
                     : PALETTE.crossphase.white,
-                opacity: settings.speedMultiplier === 2 ? 1 : 0.88,
+                opacity: settings.speedMultiplier > 1 ? 1 : 0.88,
                 borderBottom:
-                  settings.speedMultiplier === 2
+                  settings.speedMultiplier > 1
                     ? `2px solid ${PALETTE.crossphase.seam}`
                     : '2px solid transparent',
               }}
@@ -1419,6 +1546,46 @@ export function BattleScreen({
                   </span>
                 </button>
 
+                {/* Paksa (Push) Toggle Mini-Button beside Skill */}
+                <button
+                  type="button"
+                  disabled={!canControlNormalTurn || skillHardLocked}
+                  onClick={() => {
+                    soundEngine.playRiteClick();
+                    const next = !pushArmed;
+                    setPushArmed(next);
+                    if (next) {
+                      setPendingUltUnitId(null);
+                      setSelectedAction('skill');
+                    }
+                  }}
+                  title={
+                    activeUnit?.strain === 1
+                      ? 'Paksa di Beban 1 memicu Hantaman Balik (-10% HP)!'
+                      : 'Paksa Skill (-10% HP, +Beban 1; 0 SP tetap bisa digunakan)'
+                  }
+                  className="tap-target relative flex flex-col items-center justify-center px-2.5 h-[44px] rounded-full font-bold uppercase transition-transform duration-150"
+                  style={{
+                    backgroundColor: pushArmed
+                      ? activeUnit?.strain === 1
+                        ? PALETTE.semantic.hpDanger
+                        : PALETTE.rite.bronze
+                      : 'rgba(18, 17, 28, 0.82)',
+                    color: PALETTE.crossphase.white,
+                    border: `1.5px solid ${
+                      pushArmed
+                        ? PALETTE.crossphase.seam
+                        : activeUnit?.strain === 1
+                          ? PALETTE.semantic.hpDanger
+                          : PALETTE.rite.bronzeLight
+                    }`,
+                    fontSize: '12px',
+                    opacity: canControlNormalTurn && !skillHardLocked ? 1 : 0.38,
+                  }}
+                >
+                  <span>{activeUnit?.strain === 1 ? 'Paksa!' : 'Paksa'}</span>
+                </button>
+
                 {/* Primary Skill Orb (largest lower-right HSR orb with dual-dialect outer decorative ring) */}
                 <button
                   type="button"
@@ -1551,20 +1718,49 @@ export function BattleScreen({
                   fontSize: '15px',
                 }}
               >
-                <div>
-                  Shards Earned: <strong className="font-mono-num">+{rewardSummary.shardsEarned}</strong>
-                </div>
-                {rewardSummary.newlyUnlockedCharacterId && (
-                  <div>
-                    New Ally Recruited:{' '}
-                    <strong>{getCharacterById(rewardSummary.newlyUnlockedCharacterId).name}</strong>
+                {rewardSummary.starsEarned !== undefined && (
+                  <div className="font-semibold" style={{ color: PALETTE.rite.bronze }}>
+                    Penilaian: {'★'.repeat(rewardSummary.starsEarned)}
+                    {'☆'.repeat(Math.max(0, 3 - rewardSummary.starsEarned))} ({rewardSummary.starsEarned}/3)
                   </div>
                 )}
+                <div>
+                  Shards Earned: <strong className="font-mono-num">+{rewardSummary.shardsEarned}</strong>
+                  {rewardSummary.xpEarned ? ` | XP Hero: +${rewardSummary.xpEarned}` : ''}
+                </div>
+                {(rewardSummary.newlyUnlockedCharacterIds?.length
+                  ? rewardSummary.newlyUnlockedCharacterIds
+                  : rewardSummary.newlyUnlockedCharacterId
+                    ? [rewardSummary.newlyUnlockedCharacterId]
+                    : []
+                ).map((charId) => (
+                  <div key={charId}>
+                    Sekutu Baru Bergabung:{' '}
+                    <strong>{getCharacterById(charId).name}</strong>
+                  </div>
+                ))}
                 {rewardSummary.earnedEmblem && (
                   <div style={{ color: PALETTE.rite.oxblood, fontWeight: 700 }}>
                     Zero-Meridian Emblem Earned
                   </div>
                 )}
+              </div>
+            )}
+
+            {battleState.winner !== 'teamA' && (
+              <div
+                className="pt-4 text-sm leading-relaxed"
+                style={{
+                  borderTop: `1px solid ${PALETTE.axiom.hairline}`,
+                  color: PALETTE.axiom.slateMid,
+                }}
+              >
+                <strong>Saran Taktis:</strong>{' '}
+                {battleState.units.some((u) => u.team === 'teamB' && u.alive && hasStatus(u, 'seam_shell'))
+                  ? 'Musuh masih membawa Cangkang Celah. Picu satu reaksi Crossphase (Axiom + Rite) untuk memecahkannya permanen.'
+                  : battleState.units.some((u) => u.team === 'teamA' && u.strain === 1)
+                    ? 'Gunakan Guard saat Beban aktif agar tidak terkena Hantaman Balik.'
+                    : 'Manfaatkan Domain unggul dan reaksi Crossphase untuk menguras Stagger musuh.'}
               </div>
             )}
 

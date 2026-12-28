@@ -26,8 +26,8 @@ describe('Milestone M4 & M5 Content, Narrative & Campaign Integrity', () => {
     }
   });
 
-  it('provides complete Pre-Battle & Post-Battle scripts across all 8 campaign stages with valid speaker IDs', () => {
-    expect(STAGES).toHaveLength(8);
+  it('provides complete Pre-Battle & Post-Battle scripts across all 10 campaign stages with valid speaker IDs', () => {
+    expect(STAGES).toHaveLength(10);
 
     for (const stage of STAGES) {
       const pack = STAGE_DIALOGUES[stage.stageNumber];
@@ -45,19 +45,21 @@ describe('Milestone M4 & M5 Content, Narrative & Campaign Integrity', () => {
       ];
 
       for (const line of allLines) {
-        // Every speakerId must resolve to an existing combatant for bust avatar rendering
-        expect(() => getCombatantById(line.speakerId)).not.toThrow();
+        // Every speakerId must resolve to an existing combatant or civic comms NPC
+        if (line.speakerId !== 'comms') {
+          expect(() => getCombatantById(line.speakerId)).not.toThrow();
+        }
         expect(BANNED_PATTERN.test(line.text)).toBe(false);
         expect(line.text.includes('\u2014') || line.text.includes('\u2013')).toBe(false);
       }
     }
 
     // Key boss/tutorial mid-battle barks are authored
-    expect(STAGE_DIALOGUES[1].midBattleReactionBark).toBeDefined();
-    expect(STAGE_DIALOGUES[3].bossChannelBark).toBeDefined();
-    expect(STAGE_DIALOGUES[6].bossChannelBark).toBeDefined();
-    expect(STAGE_DIALOGUES[8].bossPhase2Bark).toBeDefined();
+    expect(STAGE_DIALOGUES[3].midBattleReactionBark).toBeDefined();
+    expect(STAGE_DIALOGUES[5].bossChannelBark).toBeDefined();
     expect(STAGE_DIALOGUES[8].bossChannelBark).toBeDefined();
+    expect(STAGE_DIALOGUES[10].bossPhase2Bark).toBeDefined();
+    expect(STAGE_DIALOGUES[10].bossChannelBark).toBeDefined();
   });
 
   it('provides Ultimate Barks and complete Lore Dossiers for all 10 playable characters', () => {

@@ -26,7 +26,7 @@ export function TacticalPreviewBar({
   target,
   skillName,
   isUltimateArmed = false,
-  showCombatNumbers = false,
+  showCombatNumbers = true,
   showInlineStamp = false,
 }: TacticalPreviewBarProps) {
   if (!preview || !actor) return null;
@@ -51,9 +51,9 @@ export function TacticalPreviewBar({
         : PALETTE.crossphase.seam;
 
   const reactionLabel =
-    primary?.triggersReaction === 'phase_fracture'
+    primary?.triggersReaction === 'crossphase_fracture'
       ? 'Crossphase: Fracture'
-      : primary?.triggersReaction === 'resonant_collapse'
+      : primary?.triggersReaction === 'crossphase_collapse'
         ? 'Crossphase: Collapse'
         : null;
 
@@ -153,6 +153,62 @@ export function TacticalPreviewBar({
             }}
           >
             {reactionLabel}
+          </span>
+        )}
+
+        {preview.valid && preview.push && (
+          <span
+            className="px-1.5 font-bold uppercase"
+            style={{
+              fontSize: 'clamp(13px, 1.5vh, 14px)',
+              backgroundColor: preview.willTriggerBacklash
+                ? PALETTE.semantic.hpDanger
+                : PALETTE.rite.bronze,
+              color: PALETTE.crossphase.white,
+            }}
+          >
+            {preview.willTriggerBacklash
+              ? `Hantaman Balik! -${preview.pushHpCost ?? 0} HP`
+              : `Paksa -${preview.pushHpCost ?? 0} HP`}
+          </span>
+        )}
+
+        {preview.valid && preview.willClearStrain && (
+          <span
+            className="px-1.5 font-bold uppercase"
+            style={{
+              fontSize: 'clamp(13px, 1.5vh, 14px)',
+              backgroundColor: PALETTE.axiom.teal,
+              color: PALETTE.crossphase.white,
+            }}
+          >
+            Hapus Beban
+          </span>
+        )}
+
+        {preview.valid && primary?.willConsumeMark && (
+          <span
+            className="px-1.5 font-semibold"
+            style={{
+              fontSize: 'clamp(13px, 1.5vh, 14px)',
+              backgroundColor: 'rgba(207, 198, 240, 0.22)',
+              color: PALETTE.crossphase.seam,
+            }}
+          >
+            Tanda akan terpakai
+          </span>
+        )}
+
+        {preview.valid && primary?.willBreakSeamShell && (
+          <span
+            className="px-1.5 font-bold uppercase"
+            style={{
+              fontSize: 'clamp(13px, 1.5vh, 14px)',
+              backgroundColor: PALETTE.crossphase.seam,
+              color: PALETTE.rite.inkDeep,
+            }}
+          >
+            Pecahkan Cangkang Celah
           </span>
         )}
 
